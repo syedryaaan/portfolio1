@@ -399,6 +399,8 @@
         &.studio {
             top: 75%;
             left: 72%;
+            font-size: clamp(0.75rem, 1.4vw, 0.95rem);
+            letter-spacing: 1px;
         }
     }
 
@@ -749,6 +751,69 @@
         bottom: 24px;
         padding: 12px 20px;
         font-size: 13px;
+    }
+}
+
+.inspect-link-bar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2100;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 18px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 2px solid #1a1a1a;
+    border-radius: 3px 255px 4px 255px / 255px 4px 225px 3px;
+    box-shadow: 4px 4px 0 rgba(26, 26, 26, 0.2);
+    font-family: 'Cabin Sketch', cursive, sans-serif;
+    pointer-events: auto;
+    max-width: calc(100vw - 32px);
+    flex-wrap: wrap;
+    justify-content: center;
+
+    .inspect-link-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #1a1a1a;
+        letter-spacing: 0.5px;
+    }
+
+    .inspect-link-btn,
+    .inspect-close-btn {
+        font-family: 'Cabin Sketch', cursive, sans-serif;
+        font-size: 0.95rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        padding: 6px 14px;
+        border: 2px solid #1a1a1a;
+        border-radius: 2px 255px 3px 255px / 255px 5px 225px 3px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .inspect-link-btn {
+        background: #1a1a1a;
+        color: #ffffff;
+
+        &:hover {
+            background: #00684a;
+            border-color: #00684a;
+            transform: translateY(-2px);
+        }
+    }
+
+    .inspect-close-btn {
+        background: transparent;
+        color: #1a1a1a;
+
+        &:hover {
+            background: #f0f0ed;
+        }
     }
 }
 

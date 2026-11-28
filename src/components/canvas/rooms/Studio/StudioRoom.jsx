@@ -2,7 +2,7 @@ import { useRef, useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { useFrame, useThree, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { CONTENT_DATA, PLATFORM_CONFIG, getLatestContent } from './contentData';
+import { CONTENT_DATA, PLATFORM_CONFIG } from './contentData';
 import { useScene } from '../../../../context/SceneContext';
 import { useAchievements } from '../../../../context/AchievementsContext';
 import { TextureLoader } from 'three';
@@ -127,7 +127,7 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     // ===== PAINT TRANSITION (top-to-bottom) =====
     const { onBeforeCompile: paintOnBeforeCompile, animatePaint, resetPaint, uniformsData: paintUniforms, updateRoomOrigin } = usePaintMaterial(STUDIO_PAINT_CONFIG);
 
-    const [isTransitioning, setIsTransitioning] = useState(false);
+    const [, setIsTransitioning] = useState(false);
 
     const wasTeleportedRef = useRef(false);
     useEffect(() => {
@@ -135,6 +135,7 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     }, [isTeleporting]);
 
     useEffect(() => {
+        let timer;
         if (showRoom && !isWarmup) {
             if (wasTeleportedRef.current || isTeleporting) {
                 paintUniforms.uPaintProgress.value = 1.0;
@@ -143,14 +144,18 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 setIsTransitioning(true);
                 resetPaint();
                 animatePaint(0.2, 2.5);
-                setTimeout(() => {
+                timer = setTimeout(() => {
                     setIsTransitioning(false);
                 }, 2700);
             }
         } else {
             paintUniforms.uPaintProgress.value = 1.0;
+            setIsTransitioning(false);
         }
-    }, [showRoom, isWarmup, isTeleporting]);
+        return () => {
+            if (timer) clearTimeout(timer);
+        };
+    }, [showRoom, isWarmup, isTeleporting, animatePaint, paintUniforms.uPaintProgress, resetPaint]);
 
     const latestContent = useMemo(() => {
         if (!activeContent || activeContent.length === 0) return null;
@@ -192,14 +197,25 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     const monitorData = useMemo(() => {
         const items = [];
 
-        // Shuffle content for mixed appearance (seeded for consistency)
-        let shuffledContent = [...activeContent].sort(() => 0.5 - Math.random());
+        // Deterministic seeded shuffle for consistent, pure tower layout
+        const seededShuffle = (arr, seedOffset) => {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const x = Math.sin((i + 1 + seedOffset) * 12.9898) * 43758.5453;
+                const j = Math.floor((x - Math.floor(x)) * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        };
+
+        let shuffledContent = seededShuffle(activeContent, 0);
         
         // Ensure the tower is extremely tall (at least 12 rings = 48 items)
         // so that the teleportation boundaries are far outside the camera's view.
         if (shuffledContent.length > 0) {
+            let chunk = 1;
             while (shuffledContent.length < 48) {
-                shuffledContent = [...shuffledContent, ...[...activeContent].sort(() => 0.5 - Math.random())];
+                shuffledContent = [...shuffledContent, ...seededShuffle(activeContent, chunk++)];
             }
         }
 
@@ -276,7 +292,7 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
         const totalHeight = Math.max(VERTICAL_SPACING * 3, maxBaseY - minBaseY + VERTICAL_SPACING);
 
         return { items, totalHeight };
-    }, [latestContent?.id, responsiveParams.towerRadius, activeContent]);
+    }, [latestContent, responsiveParams.towerRadius, activeContent]);
 
     // Destructure for easier access
     const monitors = monitorData.items;
@@ -461,21 +477,7 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
             }
         });
 
-    }, [isAnimating, camera, responsiveParams, openOverlay]);
-
-    // Trigger camera return ONLY when overlay is explicitly closed
-    // We use a ref to track if overlay was previously open to avoid initial race conditions
-    const prevOverlayContent = useRef(null);
-
-    useEffect(() => {
-        // If it WAS open (prev) and is NOW closed (null) AND we are viewing a monitor -> Return camera
-        if (prevOverlayContent.current && !overlayContent && selectedMonitor && !isAnimating) {
-            handleReturnCamera();
-        }
-
-        // Update ref for next render
-        prevOverlayContent.current = overlayContent;
-    }, [overlayContent, selectedMonitor, isAnimating]);
+    }, [isAnimating, camera, responsiveParams, openOverlay, unlockAchievement]);
 
     const handleReturnCamera = useCallback(() => {
         setIsAnimating(true);
@@ -498,6 +500,20 @@ const StudioRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
             setSelectedMonitor(null);
         }
     }, [camera]);
+
+    // Trigger camera return ONLY when overlay is explicitly closed
+    // We use a ref to track if overlay was previously open to avoid initial race conditions
+    const prevOverlayContent = useRef(null);
+
+    useEffect(() => {
+        // If it WAS open (prev) and is NOW closed (null) AND we are viewing a monitor -> Return camera
+        if (prevOverlayContent.current && !overlayContent && selectedMonitor && !isAnimating) {
+            handleReturnCamera();
+        }
+
+        // Update ref for next render
+        prevOverlayContent.current = overlayContent;
+    }, [overlayContent, selectedMonitor, isAnimating, handleReturnCamera]);
 
     // Cleaned up old listener effect that is now handled by the global effect above
 
@@ -612,7 +628,7 @@ const MonitorBlock = memo(({ item, meshRef, isSelected, onMonitorClick, disabled
     const matRef3 = useRef(); // -Y bottom
     const matRef4 = useRef(); // +Z front
     const matRef5 = useRef(); // -Z back
-    const matRefs = [matRef0, matRef1, matRef2, matRef3, matRef4, matRef5];
+    const matRefs = useMemo(() => [matRef0, matRef1, matRef2, matRef3, matRef4, matRef5], []);
 
     // Check device types (prioritize Sanity 'device' field, fallback to platform defaults)
     const deviceShape = item.device || (PLATFORM_CONFIG[item.platform]?.shape) || 'monitor';
@@ -782,7 +798,7 @@ const MonitorBlock = memo(({ item, meshRef, isSelected, onMonitorClick, disabled
                 if (paintedBoxRef.current) paintedBoxRef.current.visible = false;
             });
         }
-    }, [faceConfig, isSelected, isTouch]);
+    }, [faceConfig, isSelected, isTouch, matRefs]);
 
     // React to purely external changes (e.g., overlay closes and isSelected becomes false)
     useEffect(() => {

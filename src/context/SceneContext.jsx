@@ -13,8 +13,14 @@ export const useScene = () => {
 
 export const SceneProvider = ({ children }) => {
     // Deep linking: check if URL points to a specific room on first load
-    const initialRoom = useRef(getInitialRoomFromUrl());
-    const deeplinkHandled = useRef(false);
+    const [initialRoom] = useState(() => getInitialRoomFromUrl());
+    const deeplinkHandledRef = useRef(false);
+
+    const markDeeplinkHandled = useCallback(() => {
+        if (deeplinkHandledRef.current) return false;
+        deeplinkHandledRef.current = true;
+        return true;
+    }, []);
 
     const [currentRoom, setCurrentRoom] = useState(null); // null = corridor, 'about', 'portfolio', etc.
     const [hasEntered, setHasEntered] = useState(false);  // Has user clicked entrance doors?
@@ -150,8 +156,8 @@ export const SceneProvider = ({ children }) => {
         closeOverlay,   // Exposed
         isInRoom: currentRoom !== null,
         // Deep linking
-        initialRoom: initialRoom.current,
-        deeplinkHandled,
+        initialRoom,
+        markDeeplinkHandled,
         // Teleportation
         teleportTarget,
         isTeleporting,
@@ -175,6 +181,8 @@ export const SceneProvider = ({ children }) => {
         requestExit,
         clearExitRequest,
         markEntered,
+        initialRoom,
+        markDeeplinkHandled,
         openOverlay,
         closeOverlay,
         // Teleportation dependencies

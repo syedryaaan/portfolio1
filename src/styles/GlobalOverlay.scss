@@ -144,6 +144,7 @@
 .studio-action-button {
     display: block;
     width: 100%;
+    box-sizing: border-box;
     padding: 0.8rem;
     background: transparent;
     border: 2px solid #1a1a1a;
@@ -266,4 +267,216 @@
             border-color: rgba(26, 26, 26, 0.65);
         }
     }
+}
+
+.about-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    color: #1a1a1a;
+    font-family: 'Cabin Sketch', cursive;
+}
+
+.about-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.about-pill {
+    display: inline-block;
+    padding: 0.28rem 0.7rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    background: #f5f3ed;
+    border: 1.5px solid #1a1a1a;
+    border-radius: 2px 18px 3px 16px / 16px 3px 18px 2px;
+}
+
+.about-focus-banner {
+    padding: 0.65rem 0.9rem;
+    background: #f9f9f9;
+    border: 2px dashed #1a1a1a;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.about-paragraphs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+    color: #242424;
+
+    p {
+        margin: 0;
+    }
+}
+
+.about-drives-box {
+    background: #f9f9f9;
+    padding: 0.95rem 1.15rem;
+    border: 2px solid #1a1a1a;
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.08);
+    border-radius: 2px 16px 3px 16px / 16px 3px 14px 2px;
+
+    h3 {
+        margin: 0 0 0.55rem 0;
+        font-family: 'Rubik Scribble', cursive;
+        font-size: 1.25rem;
+    }
+
+    ul {
+        margin: 0;
+        padding-left: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        font-size: 1rem;
+        line-height: 1.45;
+    }
+}
+
+.about-goal-box {
+    padding: 0.85rem 1rem;
+    background: #f5f3ed;
+    border-left: 4px solid #1a1a1a;
+    font-size: 1.02rem;
+    line-height: 1.45;
+}
+
+.about-motto {
+    margin: 0.25rem 0 0 0;
+    text-align: center;
+    font-size: 1.05rem;
+    font-style: italic;
+    color: #333;
+}
+
+.tools-sheet-intro {
+    margin: 0 0 0.9rem 0;
+    font-size: 1.02rem;
+    line-height: 1.45;
+    color: #333;
+}
+
+.tools-category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.tools-category-card {
+    background: #f9f9f9;
+    padding: 0.9rem 1rem;
+    border: 2px solid #1a1a1a;
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.08);
+    border-radius: 2px 18px 3px 18px / 18px 3px 16px 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+
+    h3 {
+        margin: 0;
+        font-family: 'Rubik Scribble', cursive;
+        font-size: 1.15rem;
+        color: #1a1a1a;
+    }
+}
+
+.tools-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.tools-chip {
+    display: inline-block;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    background: #ffffff;
+    border: 1.5px solid #1a1a1a;
+    border-radius: 2px 14px 3px 14px / 14px 3px 14px 2px;
+}
+
+.sheet-switch-row {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    justify-content: flex-end;
+}
+
+.sheet-switch-row .studio-action-button {
+    width: auto;
+    padding: 0.6rem 1.2rem;
+    font-size: 1rem;
+}
+
+.resume-actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.85rem;
+    border-bottom: 2px dashed rgba(26, 26, 26, 0.25);
+}
+
+.resume-action-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.resume-action-links .studio-action-button {
+    width: auto;
+    margin-top: 0;
+    padding: 0.5rem 1rem;
+    font-size: 0.95rem;
+    letter-spacing: 1px;
+}
+
+.resume-pages-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.resume-page-card {
+    width: 100%;
+    max-width: 780px;
+    background: #ffffff;
+    border: 2px solid #1a1a1a;
+    box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.2s ease;
+
+    &:hover {
+        transform: translateY(-2px);
+    }
+
+    img {
+        width: 100%;
+        height: auto;
+        display: block;
+        object-fit: fill;
+    }
+}
+
+.resume-page-caption {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #444;
+    background: #f5f3ed;
+    border-top: 1.5px solid #1a1a1a;
+    text-align: right;
 }

@@ -1,5 +1,5 @@
-import { useState, Suspense, useEffect, useCallback, useLayoutEffect, lazy } from 'react';
-import { Canvas, useThree, useFrame, useLoader } from '@react-three/fiber';
+import { useState, Suspense, useEffect, useCallback, lazy } from 'react';
+import { Canvas, useThree, useLoader } from '@react-three/fiber';
 import { Preload, useTexture, Text, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 
@@ -17,7 +17,7 @@ import posthog from 'posthog-js';
 import { loadSanityData } from './hooks/useSanityData';
 
 // Initialize PostHog
-posthog.init(import.meta.env.VITE_POSTHOG_KEY, {
+if (import.meta.env.VITE_POSTHOG_KEY) posthog.init(import.meta.env.VITE_POSTHOG_KEY, {
   api_host: import.meta.env.VITE_POSTHOG_HOST,
   person_profiles: 'identified_only', // or 'always' to create profiles for anonymous users as well
 });
@@ -116,16 +116,15 @@ const PaperSceneBackground = () => {
 function DocumentMetaBridge() {
   useDocumentMeta();
 
-  const { initialRoom, deeplinkHandled, hasEntered, teleportTo, markEntered } = useScene();
+  const { initialRoom, markDeeplinkHandled, hasEntered, teleportTo } = useScene();
 
   // Deep linking: if user lands on e.g. /gallery, auto-teleport after scene loads
   useEffect(() => {
-    if (initialRoom && hasEntered && !deeplinkHandled.current) {
-      deeplinkHandled.current = true;
+    if (initialRoom && hasEntered && markDeeplinkHandled()) {
       // Small delay to let the corridor render first
       setTimeout(() => teleportTo(initialRoom), 300);
     }
-  }, [initialRoom, hasEntered, teleportTo, deeplinkHandled]);
+  }, [initialRoom, hasEntered, teleportTo, markDeeplinkHandled]);
 
   return null;
 }

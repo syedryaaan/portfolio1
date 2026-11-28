@@ -69,9 +69,9 @@ const DoorSection = ({
     side = 'left',
     label,
     roomId, // ID for context updates (gallery, studio, etc)
-    icon,
+    icon: _icon,
     onEnter,
-    autoCloseDelay = 3000,
+    autoCloseDelay: _autoCloseDelay = 3000,
     enterDistance = 8, // Default fly-through distance
     setCameraOverride, // Function to take control of camera from hook
     segmentIndex
@@ -91,7 +91,7 @@ const DoorSection = ({
     const [isInsideRoom, setIsInsideRoom] = useState(false);
     const [isTiltLocked, setIsTiltLocked] = useState(false); // Lock tilt when entering room
     const [shouldRenderRoom, setShouldRenderRoom] = useState(false); // Lazy loading state
-    const [roomReady, setRoomReady] = useState(false); // Room signaled it's ready
+    const [, setRoomReady] = useState(false); // Room signaled it's ready
     const { camera } = useThree();
     const closeTimerRef = useRef(null);
     const loadTimeoutRef = useRef(null); // Ref for the room loading fallback timeout
@@ -100,7 +100,6 @@ const DoorSection = ({
     const {
         currentRoom, // We need to know if the global room changed (teleportation)
         exitRequested,
-        clearExitRequest,
         exitRoom: contextExitRoom,
         enterRoom,
         pendingDoorClick,
@@ -110,7 +109,7 @@ const DoorSection = ({
         teleportPhase // We need this to delay reset until curtain is closed
     } = useScene();
 
-    const { unlockAchievement } = useAchievements();
+    useAchievements();
     const { globalVolume, isMuted } = useAudio();
 
     // Audio Refs for 3D positional sound
@@ -130,6 +129,10 @@ const DoorSection = ({
         return null;
     }, [label, roomId]);
 
+    const handleClickRef = useRef(null);
+    const openDoorRef = useRef(null);
+    const closeDoorRef = useRef(null);
+
     // Listen for pending door click (auto-click after teleport)
     useEffect(() => {
         // Only trigger for segment 0 doors (closest to start) and matching ID
@@ -137,7 +140,7 @@ const DoorSection = ({
         const isSegment0 = segmentIndex === 0;
 
         if (pendingDoorClick && pendingDoorClick === doorId && isSegment0 && !isOpen && !isAnimating) {
-            handleClick({ stopPropagation: () => { }, isTeleport: true }); // Trigger click simulation with TELEPORT flag
+            handleClickRef.current?.({ stopPropagation: () => { }, isTeleport: true }); // Trigger click simulation with TELEPORT flag
         }
     }, [pendingDoorClick, doorId, segmentIndex, isOpen, isAnimating]);
 
@@ -238,7 +241,7 @@ const DoorSection = ({
         tex.needsUpdate = true;
         tex.repeat.set(doorBoardWidth / NATURAL_TILE_W, 1);
         return tex;
-    }, [baseboardTexture]);
+    }, [baseboardTexture, doorBoardWidth, NATURAL_TILE_W]);
 
     const doorBbTexRight = useMemo(() => {
         const tex = baseboardTexture.clone();
@@ -248,7 +251,7 @@ const DoorSection = ({
         tex.needsUpdate = true;
         tex.repeat.set(doorBoardWidth / NATURAL_TILE_W, 1);
         return tex;
-    }, [baseboardTexture]);
+    }, [baseboardTexture, doorBoardWidth, NATURAL_TILE_W]);
 
     // Door dimensions - based on legacy texture aspect ratio (approx 0.376)
     const doorRatio = label === 'THE STUDIO' ? 0.388 : 0.376;
@@ -377,9 +380,11 @@ const DoorSection = ({
     });
 
     useEffect(() => {
+        const closeTimer = closeTimerRef.current;
+        const loadTimeout = loadTimeoutRef.current;
         return () => {
-            if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-            if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+            if (closeTimer) clearTimeout(closeTimer);
+            if (loadTimeout) clearTimeout(loadTimeout);
         };
     }, []);
 
@@ -390,7 +395,7 @@ const DoorSection = ({
         if (isAnimating) return;
 
         if (isOpen) {
-            closeDoor();
+            closeDoorRef.current?.();
             return;
         }
 
@@ -518,12 +523,16 @@ const DoorSection = ({
                         roomReadyRef.current = true;
                         setRoomReady(true);
                         // If it timed out, we still use the current mode preference
-                        openDoor(useFastMode);
+                        openDoorRef.current?.(useFastMode);
                     }
                 }, 8000);
             }
         });
-    }, [camera, side, isOpen, isAnimating, setCameraOverride, isFastTeleport]);
+    }, [camera, side, isOpen, isAnimating, setCameraOverride, isFastTeleport, label, position]);
+
+    useEffect(() => {
+        handleClickRef.current = handleClick;
+    }, [handleClick]);
 
     const openDoor = useCallback((fastMode = false) => {
         if (!doorRef.current) return;
@@ -603,7 +612,7 @@ const DoorSection = ({
                 });
             }
         });
-    }, [side, onEnter, camera, enterRoom, doorId, signalRoomReady]);
+    }, [side, onEnter, camera, enterRoom, doorId, signalRoomReady, enterDistance, globalVolume, isMuted]);
 
     // Handle room ready callback - open door when room is fully loaded
     // Use ref to prevent multiple calls (state might not update fast enough)
@@ -728,7 +737,7 @@ const DoorSection = ({
                 });
             }
         });
-    }, [isInsideRoom, isAnimating, camera, setCameraOverride, contextExitRoom]);
+    }, [isInsideRoom, isAnimating, camera, setCameraOverride, contextExitRoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ESC key listener for exiting room
     useEffect(() => {
@@ -816,7 +825,12 @@ const DoorSection = ({
                 onDoorClosed?.();
             }
         });
-    }, [isOpen]);
+    }, [isOpen, globalVolume, isMuted]);
+
+    useEffect(() => {
+        openDoorRef.current = openDoor;
+        closeDoorRef.current = closeDoor;
+    }, [openDoor, closeDoor]);
 
     // Handle hover effects
     const handlePointerEnter = () => {
@@ -933,14 +947,8 @@ const DoorSection = ({
     const doorPivotX = side === 'left' ? -doorWidth / 2 : doorWidth / 2;
     const doorMeshX = side === 'left' ? doorWidth / 2 : -doorWidth / 2;
 
-    // Handle position on door (based on texture - handle is on the right side for left doors)
-    const handlePivotX = side === 'left' ? doorWidth * 0.25 : -doorWidth * 0.25;
-
     // Sign texture mapping - now uses a single empty sign texture
     const signTextureUrl = '/textures/corridor/pustatabliczka.webp';
-    const signLegacyRatio = 1.792; // 2752x1536
-    const signHeight = 0.55;
-    const signWidth = signHeight * signLegacyRatio;
     const signTexture = useTexture(signTextureUrl);
 
     return (
@@ -1094,28 +1102,17 @@ const DoorSection = ({
                             </group>
                         )}
                         {label === 'THE STUDIO' && (
-                            <group position={[0, 0, 0.01]}>
-                                <Text
-                                    font="/fonts/CabinSketch-Bold.ttf"
-                                    fontSize={0.25}
-                                    color="#111111"
-                                    anchorX="center"
-                                    anchorY="bottom"
-                                    position={[0, -0.02, 0]}
-                                >
-                                    THE
-                                </Text>
-                                <Text
-                                    font="/fonts/CabinSketch-Bold.ttf"
-                                    fontSize={0.25}
-                                    color="#111111"
-                                    anchorX="center"
-                                    anchorY="top"
-                                    position={[0, +0.03, 0]}
-                                >
-                                    STUDIO
-                                </Text>
-                            </group>
+                            <Text
+                                font="/fonts/CabinSketch-Bold.ttf"
+                                fontSize={0.165}
+                                color="#111111"
+                                anchorX="center"
+                                anchorY="middle"
+                                maxWidth={1.12}
+                                position={[0, 0, 0.01]}
+                            >
+                                CERTIFICATES
+                            </Text>
                         )}
                         {label === 'THE ABOUT' && (
                             <Text

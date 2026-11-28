@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { useAudio } from '../../context/AudioManager';
@@ -126,10 +126,6 @@ const Preloader = ({ onComplete, ready }) => {
       setRealProgress(100);
       setActive(false);
       
-      const loadEnd = performance.now();
-      const loadDuration = ((loadEnd - loadStartTime.current) / 1000).toFixed(2);
-      // console.info(`📦 Assets Loaded: ${loadDuration}s`);
-      
       origOnLoad?.();
     };
 
@@ -145,7 +141,10 @@ const Preloader = ({ onComplete, ready }) => {
   const pencilSoundRef = useRef(null);
 
   // Performance Tracking
-  const loadStartTime = useRef(performance.now());
+  const loadStartTime = useRef(0);
+  useEffect(() => {
+    loadStartTime.current = performance.now();
+  }, []);
 
   // Use refs for animation targets
   const containerRef = useRef(null);
@@ -175,7 +174,7 @@ const Preloader = ({ onComplete, ready }) => {
 
     for (let i = 1; i < segments; i++) {
       const y = (i / segments) * 100;
-      const xOffset = (Math.random() - 0.5) * 6;
+      const xOffset = Math.sin(i * 2.3) * 3;
       const x = 50 + xOffset;
       points.push([x, y]);
     }
@@ -206,23 +205,24 @@ const Preloader = ({ onComplete, ready }) => {
   // ----------------------------------------
   // SMOOTH LOADING LOGIC
   // ----------------------------------------
-  useEffect(() => {
-    let newTarget = 0;
-    if (active) {
-      newTarget = (realProgress / 100) * 85;
-    } else {
-      if (ready) {
-        newTarget = 100;
-      } else {
-        newTarget = 90;
-      }
-    }
+  // Monotonically increasing target progress derived from loading state
+  let computedTarget = 0;
+  if (active) {
+    computedTarget = (realProgress / 100) * 85;
+  } else if (ready) {
+    computedTarget = 100;
+  } else {
+    computedTarget = 90;
+  }
+  if (computedTarget > targetProgress) {
+    setTargetProgress(computedTarget);
+  }
 
-    setTargetProgress(prev => Math.max(prev, newTarget));
-  }, [realProgress, active, ready]);
+  const exitStarted = useRef(false);
+  const startExitRef = useRef(null);
 
   // Handle Pencil Sound & Exit checking dynamically
-  const checkProgressTriggers = (val) => {
+  const checkProgressTriggers = useCallback((val) => {
     // Pencil Sound
     if (val < 99 && !pencilSoundRef.current) {
       pencilSoundRef.current = play('pencil', { loop: true, volume: 0.5 });
@@ -235,9 +235,9 @@ const Preloader = ({ onComplete, ready }) => {
     // Exit phase
     if (val >= 99.5 && readyRef.current && !exitStarted.current) {
       exitStarted.current = true;
-      startExit();
+      startExitRef.current?.();
     }
-  };
+  }, [play]);
 
   useEffect(() => {
     return () => {
@@ -285,19 +285,17 @@ const Preloader = ({ onComplete, ready }) => {
       }
     });
 
-  }, [targetProgress]);
+  }, [targetProgress, checkProgressTriggers]);
 
 
   // ----------------------------------------
   // EXIT SEQUENCE
   // ----------------------------------------
-  const exitStarted = useRef(false);
-
   // Fallback trigger if ready becomes true AFTER 99.5% reached
   useEffect(() => {
     if (displayProgressRef.current >= 99.5 && ready && !exitStarted.current) {
       exitStarted.current = true;
-      startExit();
+      startExitRef.current?.();
     }
   }, [ready]);
 
@@ -313,13 +311,6 @@ const Preloader = ({ onComplete, ready }) => {
     const tl = gsap.timeline({
       onComplete: () => {
         setIsDone(true);
-        
-        const exitEnd = performance.now();
-        const totalDuration = ((exitEnd - loadStartTime.current) / 1000).toFixed(2);
-        // console.group("⏱️ Portfolio Loading Performance");
-        // console.log(`- Start: %c${loadStartTime.current.toFixed(0)}ms`, "color: #888");
-        // console.log(`- Total Duration: %c${totalDuration}s`, "color: #00ff00; font-weight: bold;");
-        // console.groupEnd();
         
         onComplete?.();
       }
@@ -350,13 +341,16 @@ const Preloader = ({ onComplete, ready }) => {
     }, '-=0.5');
   };
 
+  useEffect(() => {
+    startExitRef.current = startExit;
+  });
+
   if (isDone) return null;
 
   const pathLength = 120;
-  // Initialize values
-  const safeProgress = Math.min(100, Math.max(0, displayProgressRef.current));
-  const strokeDashoffset = pathLength - (pathLength * safeProgress) / 100;
-  const percentageText = `${Math.round(safeProgress)}%`;
+  // Initialize values (GSAP updates DOM refs directly during loading)
+  const strokeDashoffset = pathLength;
+  const percentageText = '0%';
 
   return (
     <div className="preloader" ref={containerRef}>

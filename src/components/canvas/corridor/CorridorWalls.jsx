@@ -103,10 +103,6 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
     // We only render from Math.min(zStart, zClip) down to (zStart - length)
     const effectiveStart = Math.min(zStart, zClip);
     const effectiveLength = effectiveStart - (zStart - length);
-    const zCenter = effectiveStart - effectiveLength / 2;
-
-    // If fully clipped, render nothing
-    if (effectiveLength <= 0) return null;
 
     // =============================================
     // REGULACJA PRZYCIĘCIA LISTWY PRZY DRZWIACH
@@ -177,10 +173,6 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
             const dx = innerX - baseX;
             const dz = doorEndZ - doorStartZ; // Negative (-4)
             const dist = Math.sqrt(dx * dx + dz * dz);
-            const angle = Math.atan2(dx, dz); // Angle relative to Z axis?
-            // atan2(dx, dz). Left: dx = 1.8, dz = -4. Angle ~ 155 deg.
-            // Standard wall normal is 90 deg.
-            // We want rotation around Y.
             // Center of segment:
             const midX = (baseX + innerX) / 2;
             const midZ = (doorStartZ + doorEndZ) / 2;
@@ -259,8 +251,11 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
         return segments;
     };
 
-    const leftSegments = useMemo(() => generateWallSegments('left'), [effectiveStart, effectiveLength, doorPositions]);
-    const rightSegments = useMemo(() => generateWallSegments('right'), [effectiveStart, effectiveLength, doorPositions]);
+    const leftSegments = useMemo(() => generateWallSegments('left'), [effectiveStart, effectiveLength, doorPositions]); // eslint-disable-line react-hooks/exhaustive-deps
+    const rightSegments = useMemo(() => generateWallSegments('right'), [effectiveStart, effectiveLength, doorPositions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // If fully clipped, render nothing
+    if (effectiveLength <= 0) return null;
 
     return (
         <group>

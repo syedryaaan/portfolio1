@@ -37,9 +37,9 @@ const EntranceDoors = ({
     const rightHandlePaintedRef = useRef(); // Painted handle mesh visibility
     const groupRef = useRef();
     const [isOpen, setIsOpen] = useState(false);
-    const [isHovered, setIsHovered] = useState(false);
+    const [, setIsHovered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [isWindowHovered, setIsWindowHovered] = useState(false);
+    const [, setIsWindowHovered] = useState(false);
     const windowAvatarRef = useRef();
     const { camera } = useThree();
     const { unlockAchievement } = useAchievements();
@@ -91,7 +91,7 @@ const EntranceDoors = ({
 
     // Bug Click Animation State
     const [isBugClicked, setIsBugClicked] = useState(false);
-    const [textVisible, setTextVisible] = useState(false);
+    const [, setTextVisible] = useState(false);
     const [clipProgress, setClipProgress] = useState(0); // 0-1 for pencil drawing reveal
     const inkSplashRef = useRef();
     const handleHideDelayRef = useRef(); // Track pending gsap.delayedCall for handle visibility
@@ -298,7 +298,7 @@ const EntranceDoors = ({
             ease: 'power2.out'
         }, 0.1);
 
-        // Camera flies through - STOP CLOSER to avatar/ITOM
+        // Camera flies through - STOP CLOSER to avatar/name
         tl.to(camera.position, {
             z: 11,  // Closer stop point (was 11)
             y: 0.2, // Match hook's base Y position

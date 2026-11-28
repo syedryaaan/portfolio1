@@ -48,11 +48,12 @@ function setup({ reduced = false } = {}) {
     const arrow = new Element(); arrow.className = 'press-arrow'; link.append(arrow);
     return link;
   }
-  const links = [work(['Interactive', 'Portfolio']), work(['UI', 'Sketchbook'])];
-  links[1].dataset.pending = 'UI Sketchbook';
+  const links = [work(['Interactive', 'Portfolio']), work(['Your', 'Project'])];
+  links[1].dataset.pending = 'Your Project';
   const notice = new Element();
   const document = Object.assign(new Element(), {
     hidden: false,
+    getElementById: () => null,
     querySelector: () => notice,
     querySelectorAll: selector => selector === '.work-link' ? links : [links[1]],
     createElement: () => new Element(),
@@ -80,16 +81,11 @@ test('all destinations are present in HTML, and the portfolio appears once', () 
   const anchors = [...html.matchAll(/<a\b([^>]+)>([\s\S]*?)<\/a>/g)];
   assert.equal(anchors.length, 14); // Thirteen destinations and the skip link.
   assert.equal(anchors.filter(match => /href="\/"/.test(match[1])).length, 1);
-  assert.equal(anchors.filter(match => /data-pending/.test(match[1])).length, 8);
-  const urls = anchors.map(match => match[1].match(/href="(https:[^"]+)"/)?.[1]).filter(Boolean);
-  assert.deepEqual(urls, [
-    'https://www.facebook.com/people/ITom/61586563487664/',
-    'https://github.com/ITomPoland',
-    'https://www.instagram.com/itom.dev/',
-    'https://www.linkedin.com/in/tomasz-szmajda-259337305/',
-  ]);
+  const pending = anchors.filter(match => /data-pending/.test(match[1]));
+  assert.equal(pending.length, 12);
+  assert.ok(pending.every(match => /aria-disabled="true"/.test(match[1]) && !/href=/.test(match[1])));
   assert.match(html, /aria-label="Interactive Portfolio"/);
-  assert.match(html, /aria-label="UI Sketchbook"/);
+  assert.match(html, /aria-label="Your Project"/);
 });
 
 test('static entry stays isolated and uses only one locally hosted font', () => {
@@ -104,7 +100,7 @@ test('static entry stays isolated and uses only one locally hosted font', () => 
 test('typesetting preserves the original words and has no idle animation loop', () => {
   const app = setup();
   assert.equal(app.links[0].querySelectorAll('.word').map(word => word.textContent).join(' '), 'Interactive Portfolio');
-  assert.equal(app.links[1].querySelectorAll('.word').map(word => word.textContent).join(' '), 'UI Sketchbook');
+  assert.equal(app.links[1].querySelectorAll('.word').map(word => word.textContent).join(' '), 'Your Project');
   assert.equal(app.frames.size, 0);
   assert.equal(app.links[0].listeners.has('click'), false);
 });
@@ -167,7 +163,7 @@ test('unconfirmed destinations give a brief status, and Escape clears it', () =>
   let prevented = false;
   app.links[1].fire('click', { preventDefault: () => { prevented = true; } });
   assert.equal(prevented, true);
-  assert.equal(app.notice.textContent, 'UI Sketchbook — link coming soon.');
+  assert.equal(app.notice.textContent, 'Your Project — link coming soon.');
   app.document.fire('keydown', { key: 'Escape' });
   assert.equal(app.notice.textContent, '');
   assert.equal(app.timers.size, 0);

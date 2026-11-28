@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture, Text } from '@react-three/drei';
 import * as THREE from 'three';
@@ -8,8 +8,10 @@ import { isTouchDevice } from '../../../../utils/deviceDetect';
 
 // Reusable Vector3 to avoid allocations in useFrame
 const _tempScale = new THREE.Vector3();
+const _revealDir = new THREE.Vector3(1.0, 0.0, -0.1).normalize();
+const _localPos = new THREE.Vector3();
 
-const SocialBarrel = ({ position, rotation = [0, 0, 0], texturePath, label, onClick, scale = [2.12, 2.3], paintOnBeforeCompile, paintUniforms }) => {
+const SocialBarrel = ({ position, rotation = [0, 0, 0], texturePath, label, sublabel, onClick, scale = [2.12, 2.3], paintOnBeforeCompile, paintUniforms }) => {
     const meshRef = useRef();
     const materialRef = useRef();
     const paintedRef = useRef();
@@ -24,6 +26,7 @@ const SocialBarrel = ({ position, rotation = [0, 0, 0], texturePath, label, onCl
     const paintedTexturePath = isTouch ? texturePath : texturePath.replace('.png', '_painted.png').replace('.webp', '_painted.webp');
     const texturePainted = useTexture(paintedTexturePath);
     const textRef = useRef();
+    const subTextRef = useRef();
 
     const [hovered, setHovered] = useState(false);
 
@@ -49,22 +52,22 @@ const SocialBarrel = ({ position, rotation = [0, 0, 0], texturePath, label, onCl
 
             // Paint Transition for Text
             if (paintUniforms && textRef.current) {
-                const localPos = meshRef.current.position;
-                const revealDir = new THREE.Vector3(1.0, 0.0, -0.1).normalize();
-                
+                _localPos.copy(meshRef.current.position);
                 const pStartDist = -5.0;
                 const pEndDist = 55.0;
                 const pTargetDist = THREE.MathUtils.lerp(pStartDist, pEndDist, paintUniforms.uPaintProgress.value);
-                const pDistFromPlane = pTargetDist - localPos.dot(revealDir);
-                
-                textRef.current.fillOpacity = THREE.MathUtils.clamp(pDistFromPlane, 0, 1);
+                const pDistFromPlane = pTargetDist - _localPos.dot(_revealDir);
+                const opacity = THREE.MathUtils.clamp(pDistFromPlane, 0, 1);
+
+                textRef.current.fillOpacity = opacity;
+                if (subTextRef.current) subTextRef.current.fillOpacity = opacity;
             }
         }
     });
 
     const handlePointerOver = () => {
         if (isTouch) return;
-        document.body.style.cursor = 'pointer';
+        document.body.style.cursor = onClick ? 'pointer' : 'default';
         setHovered(true);
 
         if (materialRef.current) {
@@ -141,9 +144,10 @@ const SocialBarrel = ({ position, rotation = [0, 0, 0], texturePath, label, onCl
             {label && (
                 <Text
                     ref={textRef}
-                    position={[0, scale[1] * 0.26, 0.05]} // Adjust Y position to hit the wooden board on top of the barrel
-                    rotation={[0, 0, 0.03]} // Slight tilt to match a drawn wooden board
-                    fontSize={scale[0] * 0.14}
+                    position={[0, scale[1] * (sublabel ? 0.285 : 0.26), 0.05]}
+                    rotation={[0, 0, 0.03]}
+                    fontSize={label.length > 8 ? scale[0] * 0.115 : scale[0] * 0.135}
+                    maxWidth={scale[0] * 0.88}
                     font="/fonts/CabinSketch-Bold.ttf"
                     color="#111111"
                     fillOpacity={paintUniforms ? 0 : 1}
@@ -152,8 +156,23 @@ const SocialBarrel = ({ position, rotation = [0, 0, 0], texturePath, label, onCl
                 >
                     {label}
                 </Text>
-            )
-            }
+            )}
+            {sublabel && (
+                <Text
+                    ref={subTextRef}
+                    position={[0, scale[1] * 0.195, 0.05]}
+                    rotation={[0, 0, 0.03]}
+                    fontSize={scale[0] * 0.062}
+                    maxWidth={scale[0] * 0.88}
+                    font="/fonts/CabinSketch-Bold.ttf"
+                    color="#2b2b2b"
+                    fillOpacity={paintUniforms ? 0 : 1}
+                    anchorX="center"
+                    anchorY="middle"
+                >
+                    {sublabel}
+                </Text>
+            )}
         </group >
     );
 };

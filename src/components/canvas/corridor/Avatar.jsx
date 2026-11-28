@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useMemo, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -15,7 +15,6 @@ import * as THREE from 'three';
 const Avatar = ({ position = [10, -20, 30] }) => {
     const meshRef = useRef();
     const groupRef = useRef();
-    const [dimensions, setDimensions] = useState({ width: 1.2, height: 2.4 });
     const { camera } = useThree();
 
     // Dodge state
@@ -36,18 +35,21 @@ const Avatar = ({ position = [10, -20, 30] }) => {
     const isReversing = useRef(false);
     const frameTimer = useRef(0);
 
-    // Apply color space and calculate dimensions once
-    useEffect(() => {
-        textures.forEach(tex => tex.colorSpace = THREE.SRGBColorSpace);
-
+    const dimensions = useMemo(() => {
         if (textures[0] && textures[0].image) {
             const aspectRatio = textures[0].image.width / textures[0].image.height;
             const baseHeight = 2.3; // Fixed size
-            setDimensions({
+            return {
                 width: baseHeight * aspectRatio,
                 height: baseHeight
-            });
+            };
         }
+        return { width: 1.2, height: 2.4 };
+    }, [textures]);
+
+    // Apply color space and initial texture once
+    useEffect(() => {
+        textures.forEach(tex => tex.colorSpace = THREE.SRGBColorSpace);
 
         // Set initial texture to avoid white flash, but don't bind it declaratively 
         // to prevent React from overwriting our useFrame mutations

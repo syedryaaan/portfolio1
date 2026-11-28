@@ -132,6 +132,25 @@ const InspectableFrame = ({ frame, wallX, frameTexture, framePaintedTexture, CAB
         };
     }, [isInspected, setCameraOverride]);
 
+    // Close inspection on Escape key or HUD close button
+    useEffect(() => {
+        if (!isInspected) return;
+        const closeInspection = () => {
+            setIsInspected(false);
+            if (setCameraOverride) setCameraOverride(false);
+            window.dispatchEvent(new CustomEvent('inspectChange', { detail: false }));
+        };
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') closeInspection();
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('closeInspect', closeInspection);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('closeInspect', closeInspection);
+        };
+    }, [isInspected, setCameraOverride]);
+
     useEffect(() => {
         if (isHovered && !isMobile) document.body.style.cursor = 'pointer';
         else document.body.style.cursor = 'auto';
@@ -240,7 +259,9 @@ const InspectableFrame = ({ frame, wallX, frameTexture, framePaintedTexture, CAB
                     setIsInspected((prev) => {
                         const next = !prev;
                         if (setCameraOverride) setCameraOverride(next); // Blokowanie / odblokowanie poruszania kamerą
-                        window.dispatchEvent(new CustomEvent('inspectChange', { detail: next }));
+                        window.dispatchEvent(new CustomEvent('inspectChange', {
+                            detail: next ? { title: frame.title, url: frame.url } : false
+                        }));
                         return next;
                     });
                     setIsHovered(false);
@@ -375,40 +396,47 @@ const CorridorDecorations = ({ segmentLength, zOffset, corridorWidth = 4, corrid
         {
             z: zOffset - 10,         // Między startem a Gallery (relZ -5 do -15)
             side: 'right',
-            width: 2.5,              // Szerokość ramki
-            height: 2.5 / 1.785,     // Legacy ratio 3200x1792
-            y: 0.3,                  // Wysokość na ścianie
+            width: 2.5,
+            height: 2.5 / 1.785,
+            y: 0.3,
             id: 'frame-1',
-            // Custom setup for "rysuneknaobraz1.png"
-            image: '/textures/corridor/rysuneknaobraz1.webp',
-            imageWidth: 1.1,
-            imageHeight: 1.1,
-            offsetFromWall: 0.1, // Przesunięcie bliżej środka korytarza (0.1 unit)
+            title: 'MongoDB Skill: CRUD Operations',
+            url: 'https://www.credly.com/badges/10d34d9c-baf7-418e-9908-658848716898',
+            image: '/textures/corridor/cert-mongodb-badge.webp',
+            imagePainted: '/textures/corridor/cert-mongodb-badge_painted.webp',
+            imageWidth: 1.98,
+            imageHeight: 0.96,
+            offsetFromWall: 0.05,
         },
         {
-            z: zOffset - 25,         // Między Gallery a Studio (relZ -20 do -30)
+            z: zOffset - 25,         // Między Gallery a Certificates (relZ -20 do -30)
             side: 'left',
             width: 2.5,
             height: 2.5 / 1.785,
             y: 0.2,
             id: 'frame-2',
-            image: '/textures/corridor/rysuneknaobrazek3.webp',
-            imageWidth: 1.7,
-            imageHeight: 1,
-            offsetFromWall: 0.1
+            title: 'Tata Imagination Challenge 2026',
+            url: 'https://unstop.com/certificate-preview/1966270a-dbe7-4a57-9ba2-aa68867c35ce',
+            image: '/textures/corridor/cert-tata-imagination.webp',
+            imagePainted: '/textures/corridor/cert-tata-imagination_painted.webp',
+            imageWidth: 1.98,
+            imageHeight: 0.96,
+            offsetFromWall: 0.05,
         },
         {
-            z: zOffset - 40,         // Między Studio a About (relZ -34 do -46)
+            z: zOffset - 40,         // Między Certificates a About (relZ -34 do -46)
             side: 'right',
             width: 2.5,
             height: 2.5 / 1.785,
             y: 0.25,
             id: 'frame-3',
-            signature: "Empty canvas!\nWant your art here?\nContact me!",
-            signatureX: 0,
-            signatureY: 0,
-            signatureSize: 0.12,
-            signatureColor: '#333333'
+            title: 'CRUD Operations in MongoDB',
+            url: 'https://www.credly.com/badges/10d34d9c-baf7-418e-9908-658848716898',
+            image: '/textures/corridor/cert-mongodb-proof.webp',
+            imagePainted: '/textures/corridor/cert-mongodb-proof_painted.webp',
+            imageWidth: 1.98,
+            imageHeight: 0.96,
+            offsetFromWall: 0.05,
         },
         {
             z: zOffset - 55,         // Między About a Connect (relZ -50 do -60)
@@ -417,11 +445,28 @@ const CorridorDecorations = ({ segmentLength, zOffset, corridorWidth = 4, corrid
             height: 2.5 / 1.785,
             y: 0.35,
             id: 'frame-4',
-            signature: "Empty canvas!\nWant your art here?\nContact me!",
-            signatureX: 0,
-            signatureY: 0,
-            signatureSize: 0.12,
-            signatureColor: '#333333'
+            title: 'LeetCode 100 Days Badge 2026',
+            url: 'https://leetcode.com/u/SYEDRAYYAN_1122',
+            image: '/textures/corridor/cert-leetcode-100.webp',
+            imagePainted: '/textures/corridor/cert-leetcode-100_painted.webp',
+            imageWidth: 1.98,
+            imageHeight: 0.96,
+            offsetFromWall: 0.05,
+        },
+        {
+            z: zOffset - 68.5,       // Strefa po Connect (relZ -64 do -75)
+            side: 'right',
+            width: 2.5,
+            height: 2.5 / 1.785,
+            y: 0.25,
+            id: 'frame-5',
+            title: 'Frontend Developer (React) — HackerRank',
+            url: 'https://www.hackerrank.com/certificates/d60db00c4934',
+            image: '/textures/corridor/cert-hackerrank-react.webp',
+            imagePainted: '/textures/corridor/cert-hackerrank-react_painted.webp',
+            imageWidth: 1.98,
+            imageHeight: 0.96,
+            offsetFromWall: 0.05,
         },
     ], [zOffset]);
 

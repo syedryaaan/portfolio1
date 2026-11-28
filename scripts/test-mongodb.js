@@ -36,8 +36,8 @@ const runVerification = async () => {
     const testDoc = await ConnectionTest.create({
       testName: 'Automated Atlas Diagnostics Test',
       status: 'SUCCESS',
-      cluster: 'cluster0.ageb2ld.mongodb.net',
-      executedBy: 'syedryaaan_db_user',
+      cluster: mongoose.connection.host,
+      executedBy: 'Database verification',
       metadata: {
         nodeVersion: process.version,
         platform: process.platform,
@@ -76,7 +76,7 @@ const runVerification = async () => {
       console.error('\n--> Remediation: Please open your .env file and replace <DB_PASSWORD> with your actual MongoDB Atlas database user password.');
     } else if (error.name === 'MongoServerError' && error.message.includes('bad auth')) {
       console.error('\n--> Remediation: Authentication failed. Please verify that:');
-      console.error('    1. The password in your .env MONGODB_URI matches the Atlas database user password for "syedryaaan_db_user".');
+      console.error('    1. The password in your .env MONGODB_URI matches the Atlas database user password for your configured user.');
       console.error('    2. Special characters in the password are URL-encoded (e.g. @ -> %40, # -> %23, : -> %3A).');
     } else if (error.name === 'MongoServerSelectionError') {
       console.error('\n--> Remediation: Could not reach Atlas cluster. Please verify:');

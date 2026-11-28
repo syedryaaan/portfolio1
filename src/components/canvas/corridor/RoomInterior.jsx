@@ -21,7 +21,7 @@ const ROOM_CONFIG = {
 
 const SUBTITLES = {
     'THE GALLERY': 'Explore my creative projects',
-    'THE STUDIO': 'Watch behind the scenes',
+    'THE STUDIO': 'Certificates, badges & contributions',
     'DEV DIARY': 'My development journey',
     "LET'S CONNECT": 'Get in touch with me'
 };
@@ -107,7 +107,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
             roomWall: new THREE.MeshBasicMaterial({ color: '#f0f0f0', side: THREE.DoubleSide }),
             roomBackWall: new THREE.MeshBasicMaterial({ color: '#f5f5f5', side: THREE.DoubleSide }),
         };
-    }, [floorTexSrc, wallTexSrc, ceilingTexSrc, bbTexSrc]);
+    }, [floorTexSrc, wallTexSrc, ceilingTexSrc, bbTexSrc, corridorDepth, corridorHeight, corridorWidth]);
 
     // Memoize geometries
     const geometries = useMemo(() => ({
@@ -118,7 +118,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
         roomFloorCeiling: new THREE.PlaneGeometry(roomWidth, roomDepth),
         roomSideWall: new THREE.PlaneGeometry(roomDepth, roomHeight),
         roomBackWall: new THREE.PlaneGeometry(roomWidth, roomHeight)
-    }), []);
+    }), [corridorDepth, corridorHeight, corridorWidth, roomDepth, roomHeight, roomWidth]);
 
     const isGallery = label === 'THE GALLERY';
 

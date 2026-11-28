@@ -6,10 +6,10 @@ const BACKUP_DIR = './public/textures/about/backups';
 const TARGET_DIR = './public/textures/about';
 
 const SOTD_FILES = [
-  'SOTDAYYOUNGMULTICSSWINNER.webp',
-  'SOTDAYYOUNGMULTIDESIGNNOMINESS.webp',
-  'SOTDAYYOUNGMULTIGSAP.webp',
-  'SOTDAYYOUNGMULTIORPETRON.webp'
+  'certificate-01.webp',
+  'certificate-02.webp',
+  'certificate-03.webp',
+  'certificate-04.webp'
 ];
 
 async function fixAwardsToSquarePOT() {

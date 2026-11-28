@@ -1,3 +1,6 @@
+import { FALLBACK_PROJECTS, AWARDS_DATA, skillGroups } from '../../config/portfolioContent';
+import { CONTENT_DATA } from '../canvas/rooms/Studio/contentData';
+import { profile } from '../../config/profile';
 import { useScene } from '../../context/SceneContext';
 import { useGalleryProjects, useStudioContent, useAwards } from '../../hooks/useSanityData';
 import '../../styles/ScreenReaderOverlay.scss';
@@ -13,9 +16,9 @@ const ScreenReaderOverlay = () => {
     const { hasEntered, isInRoom, currentRoom, teleportTo, requestExit } = useScene();
     
     // Pobieranie danych do wygenerowania niewidocznego HTML-a dla SEO / robotów
-    const projects = useGalleryProjects();
-    const studio = useStudioContent();
-    const awards = useAwards();
+    const projects = useGalleryProjects() || FALLBACK_PROJECTS;
+    const studio = useStudioContent() || CONTENT_DATA;
+    const awards = useAwards() || AWARDS_DATA;
 
     return (
         <div className="sr-overlay" role="complementary" aria-label="Accessible navigation for 3D portfolio">
@@ -26,11 +29,11 @@ const ScreenReaderOverlay = () => {
 
             {/* Main accessible navigation */}
             <nav id="sr-main-nav" className="sr-only" aria-label="Portfolio rooms">
-                <h1>ITom — Creative Developer Portfolio</h1>
+                <h1>{profile.name} — {profile.role} Portfolio</h1>
                 <h2>Portfolio Navigation</h2>
 
                 {!hasEntered && (
-                    <p>Welcome to ITom's interactive 3D portfolio. Click or press Enter on the doors to enter.</p>
+                    <p>Welcome to the interactive 3D portfolio. Click or press Enter on the doors to enter.</p>
                 )}
 
                 {hasEntered && !isInRoom && (
@@ -54,7 +57,7 @@ const ScreenReaderOverlay = () => {
                             </li>
                             <li>
                                 <button onClick={() => teleportTo('studio')} type="button">
-                                    The Studio — Technologies and experience
+                                    Certificates — Certifications, badges, and contributions
                                 </button>
                             </li>
                         </ul>
@@ -67,7 +70,7 @@ const ScreenReaderOverlay = () => {
                             You are in the {currentRoom === 'about' ? 'About' :
                                 currentRoom === 'gallery' ? 'Gallery' :
                                     currentRoom === 'contact' ? 'Contact' :
-                                        currentRoom === 'studio' ? 'Studio' : currentRoom} room.
+                                        currentRoom === 'studio' ? 'Certificates' : currentRoom} room.
                         </p>
                         <button onClick={requestExit} type="button">
                             Go back to corridor
@@ -77,11 +80,26 @@ const ScreenReaderOverlay = () => {
                         {currentRoom === 'about' && (
                             <div aria-label="About room content">
                                 <h3>About Me</h3>
-                                <p>This room contains my personal story, awards, journey milestones, and technology skills displayed as interactive balloons.</p>
+                                {profile.aboutMe.paragraphs.map((paragraph, idx) => (
+                                    <p key={idx}>{paragraph}</p>
+                                ))}
+                                <h4>{profile.aboutMe.drivesTitle}</h4>
+                                <ul>
+                                    {profile.aboutMe.drives.map((drive, idx) => (
+                                        <li key={idx}>{drive}</li>
+                                    ))}
+                                </ul>
+                                <p><strong>My Goal:</strong> {profile.aboutMe.goal}</p>
+                                <p><em>{profile.aboutMe.motto}</em></p>
+                                <p>Languages: {profile.languages.join(', ')} · <a href={profile.resume}>View / Download Resume (PDF)</a></p>
+                                <h4>Tools &amp; Technical Skills</h4>
+                                <ul>{Object.entries(skillGroups).map(([group, skills]) => (
+                                    <li key={group}>{group} — {skills.join(', ')}</li>
+                                ))}</ul>
                                 
                                 {awards && (
                                     <section>
-                                        <h4>My Awards</h4>
+                                        <h4>Leadership, Contributions and Education</h4>
                                         <ul>
                                             {awards.sotd && awards.sotd.items && awards.sotd.items.map((a, i) => (
                                                 <li key={i}>{a.label} - {a.date} {a.url && <a href={a.url}>View</a>}</li>
@@ -107,8 +125,12 @@ const ScreenReaderOverlay = () => {
                                         {projects.map((p, i) => (
                                             <li key={i}>
                                                 <h4>{p.title}</h4>
+                                                <p>{p.role}</p>
                                                 <p>{p.description}</p>
-                                                {p.url && <a href={p.url}>Visit {p.title}</a>}
+                                                {p.highlights && <ul>{p.highlights.map(highlight => <li key={highlight}>{highlight}</li>)}</ul>}
+                                                {p.technologies && <p>{p.technologies.join(', ')}</p>}
+                                                {p.url ? <a href={p.url}>Visit {p.title}</a> : <span aria-disabled="true">Project link unavailable</span>}
+                                                {p.repoUrl && <> · <a href={p.repoUrl}>Source Code</a></>}
                                             </li>
                                         ))}
                                     </ul>
@@ -118,13 +140,20 @@ const ScreenReaderOverlay = () => {
                         {currentRoom === 'contact' && (
                             <div aria-label="Contact room content">
                                 <h3>Contact Me</h3>
-                                <p>Find my social media links displayed as floating barrels. Click to visit my profiles on LinkedIn, GitHub, and other platforms.</p>
+                                <p>{profile.location} · <a href={`tel:${profile.phone.replace(/\s/g, '')}`}>{profile.phone}</a></p>
+                                <ul>
+                                    {Object.entries(profile.socials).map(([network, url]) => (
+                                        <li key={network}>{url ? <a href={url}>{network}</a> : <span aria-disabled="true">{network} (unconfigured)</span>}</li>
+                                    ))}
+                                </ul>
+                                {profile.email ? <a href={`mailto:${profile.email}`}>Email me</a> :
+                                    !import.meta.env.VITE_WEB3FORMS_KEY && <p>Contact is not configured yet.</p>}
                             </div>
                         )}
                         {currentRoom === 'studio' && (
-                            <div aria-label="Studio room content">
-                                <h3>The Studio</h3>
-                                <p>Explore my experience and skills on rotating monitors. Click a monitor to read detailed information about my work.</p>
+                            <div aria-label="Certificates room content">
+                                <h3>Certificates</h3>
+                                <p>Explore my certificates, skill badges, and open-source contributions on rotating monitors. Click a monitor to read detailed information about each credential or contribution.</p>
 
                                 {studio && studio.length > 0 && (
                                     <ul>
@@ -153,7 +182,7 @@ const ScreenReaderOverlay = () => {
                                 <li><button onClick={() => teleportTo('contact')} type="button">Go to Contact</button></li>
                             )}
                             {currentRoom !== 'studio' && (
-                                <li><button onClick={() => teleportTo('studio')} type="button">Go to Studio</button></li>
+                                <li><button onClick={() => teleportTo('studio')} type="button">Go to Certificates</button></li>
                             )}
                         </ul>
                     </>

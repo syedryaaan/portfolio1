@@ -1,4 +1,3 @@
-/* eslint-disable react/no-unknown-property */
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Text, useTexture, Html, useCursor } from '@react-three/drei';
@@ -42,7 +41,7 @@ const InteractiveTextField = ({
     const targetY = hovered ? position[1] + 0.007 : position[1];
     const targetRotZ = hovered ? baseRotation[2] + 0.015 : baseRotation[2];
 
-    useFrame((state, delta) => {
+    useFrame((_state, delta) => {
         // Smooth interpolation for "buttery" feel
         const t = delta * 12; // Speed factor
         if (textRef.current) {
@@ -97,7 +96,7 @@ const SmoothButton = ({ texture, onClick, position, size, text, fontPath }) => {
     const targetY = hovered ? position[1] + 0.007 : position[1];
     const targetRotZ = hovered ? 0.015 : 0;
 
-    useFrame((state, delta) => {
+    useFrame((_state, delta) => {
         const t = delta * 12;
         if (groupRef.current) {
             // Lerp Y Position
@@ -150,13 +149,9 @@ const SmoothButton = ({ texture, onClick, position, size, text, fontPath }) => {
 // Set VITE_WEB3FORMS_KEY in .env (local dev) and in Cloudflare Pages dashboard (production).
 const WEB3FORMS_KEY = import.meta.env.VITE_WEB3FORMS_KEY || '';
 
-// Only these domains are allowed to submit the form.
-// Anyone cloning the repo and running on localhost will be silently blocked.
-const ALLOWED_ORIGINS = [
-    'itomdev.com',
-    'www.itomdev.com',
-    'portfolio-itom.pages.dev',
-];
+// Optionally limit submissions to a comma-separated list of hostnames.
+const ALLOWED_ORIGINS = (import.meta.env.VITE_CONTACT_HOSTS || '')
+    .split(',').map(host => host.trim()).filter(Boolean);
 
 // ═══════════════════════════════════════════════════════════════════════
 // 2026 Advanced Anti-Spam System
@@ -317,7 +312,7 @@ const MessagePaper = ({ position = [0, 0.05, 2], onSend }) => {
     const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
     // Form validation
-    const validateForm = () => {
+    const validateForm = useCallback(() => {
         const newErrors = {};
         if (!email.trim()) newErrors.email = 'Email required';
         else if (!isValidEmail(email)) newErrors.email = 'Invalid email format';
@@ -325,7 +320,7 @@ const MessagePaper = ({ position = [0, 0.05, 2], onSend }) => {
         if (!message.trim()) newErrors.message = 'Message required';
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
-    };
+    }, [email, subject, message]);
 
     // Load textures
     const paperTexture = useTexture('/textures/contact/paper_form.webp');
@@ -375,6 +370,11 @@ const MessagePaper = ({ position = [0, 0.05, 2], onSend }) => {
             return;
         }
 
+        if (!WEB3FORMS_KEY) {
+            setErrors({ message: 'Contact is not configured yet.' });
+            return;
+        }
+
         setIsSubmitting(true);
         setErrors({});
 
@@ -400,7 +400,7 @@ const MessagePaper = ({ position = [0, 0.05, 2], onSend }) => {
             // Block submissions from cloned repos running on unauthorized domains
             const currentHost = window.location.hostname;
             const isAllowedOrigin = ALLOWED_ORIGINS.some(d => currentHost === d || currentHost.endsWith('.' + d));
-            if (!isAllowedOrigin) {
+            if (ALLOWED_ORIGINS.length && !isAllowedOrigin) {
                 // Silently fake success so attacker thinks it worked
                 setSubmitStatus('success');
                 setIsSubmitting(false);
@@ -476,13 +476,13 @@ const MessagePaper = ({ position = [0, 0.05, 2], onSend }) => {
             } else {
                 throw new Error(result.message || 'Failed to send');
             }
-        } catch (error) {
+        } catch {
             // console.error('❌ Send failed:', error);
             setSubmitStatus('error');
         } finally {
             setIsSubmitting(false);
         }
-    }, [message, email, subject, onSend, validateForm]);
+    }, [message, email, subject, botcheck, onSend, validateForm]);
 
     // Input handlers
     const handleMessageInput = useCallback((e) => {
@@ -548,7 +548,7 @@ const MessagePaper = ({ position = [0, 0.05, 2], onSend }) => {
 
     // Store original vertex positions for fold animation
     // Paper animation (flutter)
-    useFrame((state, delta) => {
+    useFrame((state) => {
         if (!paperRef.current) return;
 
         const time = state.clock.getElapsedTime();

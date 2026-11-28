@@ -1,0 +1,41 @@
+// Shared by the 3D rooms, accessible navigation and metadata generator.
+export const profile = {
+    name: 'SYED RAYYAN',
+    initials: 'SYED',
+    role: 'Software Development Engineer (SDE) Intern | Computer Science Undergraduate',
+    shortRole: 'SDE Intern',
+    bio: "Hi, I'm Syed Rayyan, a Computer Science student at Mirai School of Technology focused on Data Structures & Algorithms, Full-Stack Development, and Artificial Intelligence. I build reliable web applications with C++, JavaScript, React.js, Node.js, Express.js, and MongoDB, and explore Generative AI, RAG, AI Agents, and intelligent automation.",
+    shortBio: 'Data Structures & Algorithms • Full-Stack Development • Artificial Intelligence',
+    aboutMe: {
+        headline: 'About Me',
+        school: 'Mirai School of Technology',
+        focus: 'Data Structures & Algorithms, Full-Stack Development, and Artificial Intelligence',
+        paragraphs: [
+            "Hi, I'm Syed Rayyan, a Computer Science student at Mirai School of Technology, passionate about software development, problem-solving, and emerging technologies.",
+            'I enjoy turning ideas into practical solutions through code. My primary focus is Data Structures & Algorithms, Full-Stack Development, and Artificial Intelligence. I continuously work on strengthening my programming fundamentals while exploring modern technologies and development practices.',
+            "I have hands-on experience building web applications using C++, JavaScript, React.js, Node.js, Express.js, and MongoDB. I'm also exploring Generative AI, Retrieval-Augmented Generation (RAG), AI Agents, and intelligent automation to understand how AI can solve real-world problems.",
+            "Beyond development, I'm actively involved in competitive programming and open-source contributions. I enjoy collaborating with developers, participating in coding challenges, exploring GitHub repositories, and learning through building projects.",
+        ],
+        drivesTitle: 'What Drives Me',
+        drives: [
+            'Building useful products that solve real-world problems.',
+            'Improving problem-solving skills through DSA and competitive programming.',
+            'Exploring AI, RAG, and Agentic AI technologies.',
+            'Contributing to open-source projects and collaborating with developer communities.',
+            'Continuously learning and becoming a better software engineer.',
+        ],
+        goal: 'To become a skilled Software Development Engineer, build impactful technology products, and contribute to projects that make a difference.',
+        motto: 'I believe in learning by building, improving through consistency, and growing one line of code at a time.',
+    },
+    location: 'Ghaziabad, Uttar Pradesh, India',
+    phone: '+91 6300196987',
+    email: 'syedryaaan@gmail.com',
+    resume: '/resume.pdf',
+    languages: ['English', 'Hindi', 'Telugu', 'Urdu'],
+    socials: {
+        github: 'https://github.com/syedryaaan',
+        leetcode: 'https://leetcode.com/u/SYEDRAYYAN_1122/',
+        codeforces: 'https://codeforces.com/profile/syedryaaan',
+        codechef: 'https://www.codechef.com/users/syed_ryaaan',
+    },
+};

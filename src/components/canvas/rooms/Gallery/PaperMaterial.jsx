@@ -10,18 +10,17 @@ import { useFrame } from '@react-three/fiber';
  * - uBend: Float. Controls the amount of bending along the vertical axis.
  * - uBendAxis: Vector2. Direction of bending (not yet implemented, defaults to Y-axis bend).
  */
-const PaperMaterial = forwardRef(({ color = '#e0e0e0', roughness = 0.6, map, side = THREE.DoubleSide, paintProgress, roomOrigin, ...props }, ref) => {
+const PaperMaterial = forwardRef(({ color = '#e0e0e0', map, side = THREE.DoubleSide, paintProgress, roomOrigin, mapBack, mapPainted, ...props }, ref) => {
     const materialRef = useRef();
 
-    // Shader injection logic
+    // Shader injection logic — kept stable to avoid recompilation/flickering
     const onBeforeCompile = useMemo(() => (shader) => {
         // Add uniforms
         shader.uniforms.uBend = { value: 0 };
         shader.uniforms.uTime = { value: 0 };
         shader.uniforms.uWindStrength = { value: 0 }; // Extra flutter intensity
-        shader.uniforms.mapBack = { value: null }; // Back texture
-        shader.uniforms.mapPainted = { value: null }; // Painted texture
-        shader.uniforms.mapPainted = { value: null }; // Painted texture
+        shader.uniforms.mapBack = { value: mapBack || map || null }; // Back texture
+        shader.uniforms.mapPainted = { value: mapPainted || map || null }; // Painted texture
         shader.uniforms.uProgress = { value: 0.0 }; // Reveal progress
         shader.uniforms.uPaintProgress = paintProgress || { value: 1.0 };
         shader.uniforms.uRoomOrigin = roomOrigin || { value: new THREE.Vector3(0, 0, 0) };
@@ -162,13 +161,13 @@ const PaperMaterial = forwardRef(({ color = '#e0e0e0', roughness = 0.6, map, sid
         materialRef.current.userData.shader = shader;
 
         // Initial update if props provided
-        if (props.mapBack && shader.uniforms.mapBack) {
-            shader.uniforms.mapBack.value = props.mapBack;
+        if (mapBack && shader.uniforms.mapBack) {
+            shader.uniforms.mapBack.value = mapBack;
         }
-        if (props.mapPainted && shader.uniforms.mapPainted) {
-            shader.uniforms.mapPainted.value = props.mapPainted;
+        if (shader.uniforms.mapPainted) {
+            shader.uniforms.mapPainted.value = mapPainted || map || null;
         }
-    }, [props.mapBack, props.mapPainted]);
+    }, [paintProgress, roomOrigin]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useImperativeHandle(ref, () => ({
         // Getter/Setter for bend
@@ -206,10 +205,10 @@ const PaperMaterial = forwardRef(({ color = '#e0e0e0', roughness = 0.6, map, sid
         if (materialRef.current?.userData?.shader) {
             materialRef.current.userData.shader.uniforms.uTime.value = state.clock.getElapsedTime();
             if (shaderHasUniform(materialRef.current.userData.shader, 'mapBack')) {
-                materialRef.current.userData.shader.uniforms.mapBack.value = props.mapBack || null;
+                materialRef.current.userData.shader.uniforms.mapBack.value = mapBack || map || null;
             }
             if (shaderHasUniform(materialRef.current.userData.shader, 'mapPainted')) {
-                materialRef.current.userData.shader.uniforms.mapPainted.value = props.mapPainted || null;
+                materialRef.current.userData.shader.uniforms.mapPainted.value = mapPainted || map || null;
             }
         }
     });
@@ -222,10 +221,9 @@ const PaperMaterial = forwardRef(({ color = '#e0e0e0', roughness = 0.6, map, sid
             ref={materialRef}
             map={map}
             color={color}
-            roughness={roughness}
             side={side}
             onBeforeCompile={onBeforeCompile}
-            needsUpdate={true}
+            customProgramCacheKey={() => 'paper-card-paint'}
             {...props}
         />
     );

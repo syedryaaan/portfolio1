@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -122,17 +122,15 @@ const SketchElement = ({
     initialRotation = 0
 }) => {
     const ref = useRef();
-    const [dimensions, setDimensions] = useState({ width: 1, height: 1 });
-
-    // Calculate dimensions from texture
-    useEffect(() => {
-        if (texture.image) {
+    const dimensions = useMemo(() => {
+        if (texture?.image) {
             const aspectRatio = texture.image.width / texture.image.height;
-            setDimensions({
+            return {
                 width: scale * aspectRatio,
                 height: scale
-            });
+            };
         }
+        return { width: 1, height: 1 };
     }, [texture, scale]);
 
     useFrame((state) => {

@@ -14,10 +14,7 @@ export const ACHIEVEMENTS = {
 };
 
 export const AchievementsProvider = ({ children }) => {
-    const { playSound } = useAudio();
-
-    // Synchronous ref to prevent double-firing on rapid events (like wheel scroll)
-    const completedRef = useRef([]);
+    useAudio();
 
     // Load completed achievements from local storage
     const [completed, setCompleted] = useState(() => {
@@ -26,15 +23,19 @@ export const AchievementsProvider = ({ children }) => {
             if (saved) {
                 const parsed = JSON.parse(saved);
                 // Wrzucamy do pule, ale ignorujemy 'corridor_enter' żeby tooltip wejściowy zawsze się pojawiał
-                const filtered = parsed.filter(id => id !== 'corridor_enter');
-                completedRef.current = [...filtered];
-                return filtered;
+                return parsed.filter(id => id !== 'corridor_enter');
             }
             return [];
-        } catch (e) {
+        } catch {
             return [];
         }
     });
+
+    // Synchronous ref to prevent double-firing on rapid events (like wheel scroll)
+    const completedRef = useRef(completed);
+    useEffect(() => {
+        completedRef.current = completed;
+    }, [completed]);
 
     // Lazy global AudioContext to avoid creating it on every unlock
     const audioCtxRef = useRef(null);
@@ -84,7 +85,7 @@ export const AchievementsProvider = ({ children }) => {
             // Audio is muted by start/stop being commented out, but we still ensure context logic is clean
             // osc.start(ctx.currentTime);
             // osc.stop(ctx.currentTime + 0.5);
-        } catch (err) {
+        } catch {
             // console.warn('Failed to play unlock chime', err);
         }
     }, []);
@@ -125,7 +126,7 @@ export const AchievementsProvider = ({ children }) => {
 
             // Send event to PostHog
             const achievementData = ACHIEVEMENTS[id];
-            if (achievementData) {
+            if (achievementData && import.meta.env.VITE_POSTHOG_KEY) {
                 posthog.capture('achievement_unlocked', {
                     achievement_id: id,
                     achievement_title: achievementData.title,

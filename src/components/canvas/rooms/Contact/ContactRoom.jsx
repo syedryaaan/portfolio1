@@ -1,8 +1,8 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { profile } from '../../../../config/profile';
+import { useRef, useState, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Text, PositionalAudio } from '@react-three/drei';
 import * as THREE from 'three';
-import gsap from 'gsap';
 import MessagePaper from './MessagePaper';
 import SocialBarrel from './SocialBarrel';
 import { useScene } from '../../../../context/SceneContext';
@@ -93,7 +93,7 @@ const PHASE = {
 
 const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     const { camera } = useThree();
-    const { isTeleporting } = useScene();
+    const { isTeleporting, openOverlay } = useScene();
     const { showTutorial, unlockAchievement, hidePopup } = useAchievements();
     const { globalVolume, isMuted } = useAudio();
     const effectiveVolume = isMuted ? 0 : AUDIO_SETTINGS.volume * globalVolume;
@@ -161,7 +161,7 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
         noiseAxes: 'yz'
     });
 
-    const [isTransitioning, setIsTransitioning] = useState(false);
+    const [, setIsTransitioning] = useState(false);
 
     const wasTeleportedRef = useRef(false);
     useEffect(() => {
@@ -169,6 +169,7 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     }, [isTeleporting]);
 
     useEffect(() => {
+        let timer;
         if (showRoom && !isWarmup) {
             if (wasTeleportedRef.current || isTeleporting) {
                 uniformsData.uPaintProgress.value = 1.0;
@@ -177,14 +178,18 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 setIsTransitioning(true);
                 resetPaint();
                 animatePaint(0.2, 2.5);
-                setTimeout(() => {
+                timer = setTimeout(() => {
                     setIsTransitioning(false);
                 }, 2700);
             }
         } else {
             uniformsData.uPaintProgress.value = 1.0;
+            setIsTransitioning(false);
         }
-    }, [showRoom, isWarmup, isTeleporting]);
+        return () => {
+            if (timer) clearTimeout(timer);
+        };
+    }, [showRoom, isWarmup, isTeleporting, animatePaint, resetPaint, uniformsData.uPaintProgress]);
 
     // Track if we've signaled ready
     const hasSignaledReady = useRef(false);
@@ -192,7 +197,7 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     const FRAMES_TO_WAIT = 5;
 
     // Phase state
-    const [currentPhase, setCurrentPhase] = useState(PHASE.ENTERING);
+    const [, setCurrentPhase] = useState(PHASE.ENTERING);
     const [showSelection, setShowSelection] = useState(true);
 
     const hasAnimatedDown = useRef(false);
@@ -245,13 +250,47 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 setShowSelection(true);
             }
         }
-    }, [hasSignaledReady.current, showRoom, camera]);
+    }, [showRoom, camera]);
+
+    const openSocialUrl = (url) => {
+        if (!url) return;
+        unlockAchievement('contact_choose');
+        window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const handlePhoneSelect = () => {
+        if (!profile.phone) return;
+        unlockAchievement('contact_choose');
+        openOverlay({
+            id: 'contact-phone',
+            platformConfig: { label: 'DIRECT PHONE' },
+            title: profile.phone,
+            date: profile.location,
+            description: `Call or message ${profile.name} directly at ${profile.phone}.`,
+            url: `tel:${profile.phone.replace(/\s+/g, '')}`,
+            actionLabel: 'Call Now ↗',
+            copyValue: profile.phone,
+            copyLabel: 'Copy Phone Number',
+        });
+    };
 
     const handleMailSelect = () => {
-        // Awaryjne przekierowanie mailto:
-        window.location.href = 'mailto:tomszma12@gmail.com';
+        unlockAchievement('contact_choose');
+        if (profile.email) {
+            openOverlay({
+                id: 'contact-email',
+                platformConfig: { label: 'DIRECT EMAIL' },
+                title: profile.email,
+                date: profile.location,
+                description: `Send an email directly to ${profile.name} at ${profile.email}.`,
+                url: `mailto:${profile.email}`,
+                actionLabel: 'Send Email ↗',
+                copyValue: profile.email,
+                copyLabel: 'Copy Email Address',
+            });
+            return;
+        }
 
-        /* 
         setShowSelection(false);
 
         // Trigger the look down sequence
@@ -283,7 +322,6 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
         setTimeout(() => {
             setCurrentPhase(PHASE.WRITING);
         }, 1500);
-        */
     };
 
     // Frame Loop
@@ -296,7 +334,7 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
             if (frameCount.current >= FRAMES_TO_WAIT) {
                 hasSignaledReady.current = true;
                 onReady?.();
-                if (!isWarmup) setTimeout(() => showTutorial('contact_submit'), 2000);
+                if (!isWarmup) setTimeout(() => showTutorial('contact_choose'), 2000);
             }
         }
 
@@ -397,14 +435,15 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 ))}
             </group>
 
-            {/* 🛢️ SOCIAL BARRELS (Floating in water) */}
-            {/* LINKEDIN */}
+            {/* 🛢️ SOCIAL & CONTACT BARRELS (Floating in water) */}
+            {/* PHONE */}
             <SocialBarrel
                 position={isMobile ? [-1.2, 0.5, -10] : [-3, 0.5, -10]}
                 rotation={[0, 0.2, 0]}
                 texturePath="/textures/contact/beczka.webp"
-                label="LINKEDIN"
-                onClick={() => window.open('https://www.linkedin.com/in/tomasz-szmajda-259337305/', '_blank')}
+                label="PHONE"
+                sublabel={profile.phone}
+                onClick={handlePhoneSelect}
                 paintOnBeforeCompile={onBeforeCompile}
                 paintUniforms={uniformsData}
             />
@@ -414,36 +453,47 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 rotation={[0, 0.3, 0]}
                 texturePath="/textures/contact/beczka.webp"
                 label="GITHUB"
-                onClick={() => window.open('https://github.com/ITomPoland', '_blank')}
+                onClick={profile.socials.github ? () => openSocialUrl(profile.socials.github) : undefined}
                 paintOnBeforeCompile={onBeforeCompile}
                 paintUniforms={uniformsData}
             />
-            {/* FACEBOOK */}
+            {/* LEETCODE */}
             <SocialBarrel
                 position={isMobile ? [1.2, 0.5, -10] : [3, 0.5, -10]}
                 rotation={[0, -0.2, 0]}
                 texturePath="/textures/contact/beczka.webp"
-                label="FACEBOOK"
-                onClick={() => window.open('https://www.facebook.com/people/ITom/61586563487664/', '_blank')}
+                label="LEETCODE"
+                onClick={profile.socials.leetcode ? () => openSocialUrl(profile.socials.leetcode) : undefined}
                 paintOnBeforeCompile={onBeforeCompile}
                 paintUniforms={uniformsData}
             />
-            {/* INSTAGRAM */}
+            {/* CODEFORCES */}
             <SocialBarrel
                 position={isMobile ? [1.5, -0.3, -7] : [5, -0.3, -8]}
                 rotation={[0, -0.3, 0]}
                 texturePath="/textures/contact/beczka.webp"
-                label="INSTAGRAM"
-                onClick={() => window.open('https://www.instagram.com/itom.dev/', '_blank')}
+                label="CODEFORCES"
+                onClick={profile.socials.codeforces ? () => openSocialUrl(profile.socials.codeforces) : undefined}
                 paintOnBeforeCompile={onBeforeCompile}
                 paintUniforms={uniformsData}
             />
-            {/* MAIL (Triggers animation) */}
+            {/* CODECHEF */}
+            <SocialBarrel
+                position={isMobile ? [0, 0.7, -11] : [0, 0.7, -12]}
+                rotation={[0, 0, 0]}
+                texturePath="/textures/contact/beczka.webp"
+                label="CODECHEF"
+                onClick={profile.socials.codechef ? () => openSocialUrl(profile.socials.codechef) : undefined}
+                paintOnBeforeCompile={onBeforeCompile}
+                paintUniforms={uniformsData}
+            />
+            {/* EMAIL */}
             <SocialBarrel
                 position={isMobile ? [0, -0.7, -6] : [0, -0.7, -7]}
                 rotation={[0, 0, 0]}
                 texturePath="/textures/contact/beczka.webp"
-                label="MESSAGE"
+                label="EMAIL"
+                sublabel={profile.email}
                 onClick={handleMailSelect}
                 paintOnBeforeCompile={onBeforeCompile}
                 paintUniforms={uniformsData}
@@ -504,9 +554,8 @@ const ContactRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
             <group visible={!showSelection}>
                 <MessagePaper
                     position={[0, 0.07, 2]}
-                    onSend={(data) => {
-                        // console.log('📬 Contact form submitted:', data);
-                        unlockAchievement('contact_submit');
+                    onSend={() => {
+                        unlockAchievement('contact_choose');
                     }}
                 />
             </group>

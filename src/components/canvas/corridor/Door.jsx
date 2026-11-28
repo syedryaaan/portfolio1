@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useCallback, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Text, Plane, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -32,12 +32,12 @@ const Door = ({
 }) => {
     // Preload textures
     // Texture Loader Hook MUST be called indiscriminately to keep React Hooks consistent
-    const textureMap = useTexture(`/textures/corridor/doors/drzwi${type}.webp`);
+    useTexture(`/textures/corridor/doors/drzwi${type}.webp`);
     const isTouch = isTouchDevice();
     const dummyTex = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    const paintedColorMap = useTexture(isTouch ? dummyTex : `/textures/corridor/doors/drzwi${type}_painted.webp`);
+    useTexture(isTouch ? dummyTex : `/textures/corridor/doors/drzwi${type}_painted.webp`);
     // Frame
-    const frameMap = useTexture(`/textures/corridor/doors/ramkasingledoors.webp`);
+    useTexture(`/textures/corridor/doors/ramkasingledoors.webp`);
 
     const doorRef = useRef();
     const frameRef = useRef();
@@ -73,6 +73,48 @@ const Door = ({
         };
     }, []);
 
+    const closeDoor = useCallback(() => {
+        if (!doorRef.current || !isOpenRef.current) return;
+        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+
+        isAnimatingRef.current = true;
+        gsap.to(doorRef.current.rotation, {
+            y: 0,
+            duration: 0.6,
+            ease: 'power2.in',
+            onComplete: () => {
+                isOpenRef.current = false;
+                isAnimatingRef.current = false;
+            }
+        });
+    }, []);
+
+    const openDoor = useCallback(() => {
+        if (!doorRef.current) return;
+
+        isOpenRef.current = true;
+        const openAngle = side === 'left' ? Math.PI * 0.6 : -Math.PI * 0.6;
+
+        // Play the door opening sound exactly when the animation starts
+        if (openAudioRef.current) {
+            const vol = isMuted ? 0 : ENTRANCE_DOOR_AUDIO_SETTINGS.openVolume * globalVolume;
+            openAudioRef.current.setVolume(vol);
+            if (openAudioRef.current.isPlaying) openAudioRef.current.stop();
+            openAudioRef.current.play();
+        }
+
+        gsap.to(doorRef.current.rotation, {
+            y: openAngle,
+            duration: 0.7,
+            ease: 'power2.out',
+            onComplete: () => {
+                isAnimatingRef.current = false;
+                onEnter?.();
+                closeTimerRef.current = setTimeout(() => closeDoor(), autoCloseDelay);
+            }
+        });
+    }, [side, onEnter, autoCloseDelay, isMuted, globalVolume, closeDoor]);
+
     const handleClick = useCallback((e) => {
         e.stopPropagation();
         if (isAnimatingRef.current) return;
@@ -98,49 +140,6 @@ const Door = ({
             onComplete: () => openDoor()
         });
     }, [camera, side, openDoor, closeDoor]);
-
-    const openDoor = useCallback(() => {
-        if (!doorRef.current) return;
-
-        isOpenRef.current = true;
-        const openAngle = side === 'left' ? Math.PI * 0.6 : -Math.PI * 0.6;
-
-        // console.log("[Door] Opening door, playing sound");
-        // Play the door opening sound exactly when the animation starts
-        if (openAudioRef.current) {
-            const vol = isMuted ? 0 : ENTRANCE_DOOR_AUDIO_SETTINGS.openVolume * globalVolume;
-            openAudioRef.current.setVolume(vol);
-            if (openAudioRef.current.isPlaying) openAudioRef.current.stop();
-            openAudioRef.current.play();
-        }
-
-        gsap.to(doorRef.current.rotation, {
-            y: openAngle,
-            duration: 0.7,
-            ease: 'power2.out',
-            onComplete: () => {
-                isAnimatingRef.current = false;
-                onEnter?.();
-                closeTimerRef.current = setTimeout(() => closeDoor(), autoCloseDelay);
-            }
-        });
-    }, [side, onEnter, autoCloseDelay]);
-
-    const closeDoor = useCallback(() => {
-        if (!doorRef.current || !isOpenRef.current) return;
-        if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-
-        isAnimatingRef.current = true;
-        gsap.to(doorRef.current.rotation, {
-            y: 0,
-            duration: 0.6,
-            ease: 'power2.in',
-            onComplete: () => {
-                isOpenRef.current = false;
-                isAnimatingRef.current = false;
-            }
-        });
-    }, []);
 
     useFrame(() => {
         if (doorRef.current && !isOpenRef.current && !isAnimatingRef.current) {
@@ -205,12 +204,12 @@ const Door = ({
             </group>
 
             {/* Outline Glow (always visible but fades based on distance) */}
-            <mesh position={[0, -0.2, -0.05]} rotation={[0, Math.PI, 0]}>
+            <mesh ref={glowRef} position={[0, -0.2, -0.05]} rotation={[0, Math.PI, 0]}>
                 <planeGeometry args={[doorWidth + 0.3, doorHeight + 0.3]} />
                 <meshBasicMaterial
                     color="#e0e0e0"
                     transparent={true}
-                    opacity={glowIntensity} // Dynamic opacity based on proximity
+                    opacity={0.15}
                     depthWrite={false}
                 />
             </mesh>

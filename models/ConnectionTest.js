@@ -15,11 +15,11 @@ const connectionTestSchema = new mongoose.Schema(
     },
     cluster: {
       type: String,
-      default: 'cluster0.ageb2ld.mongodb.net',
+      default: 'Unconfigured',
     },
     executedBy: {
       type: String,
-      default: 'syedryaaan_db_user',
+      default: 'Application',
     },
     metadata: {
       type: mongoose.Schema.Types.Mixed,

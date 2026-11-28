@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useState } from 'react';
 import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ const SignSystem = (props) => {
     const mountTexture = useTexture('/textures/entrance/belka.webp');
 
     // Physics parameters
-    const timeOffset = useMemo(() => Math.random() * 100, []);
+    const [timeOffset] = useState(() => Math.random() * 100);
 
     useFrame((state) => {
         if (groupRef.current) {

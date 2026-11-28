@@ -36,8 +36,7 @@ const PaperTransition = () => {
     const {
         teleportPhase,
         startTeleportTransition,
-        finishPaperOpen,
-        teleportTarget
+        finishPaperOpen
     } = useScene();
     const { play } = useAudio();
 
@@ -55,7 +54,7 @@ const PaperTransition = () => {
 
         for (let i = 1; i < segments; i++) {
             const y = (i / segments) * 100;
-            const xOffset = (Math.random() - 0.5) * 6;
+            const xOffset = Math.sin(i * 2.3) * 3;
             const x = 50 + xOffset;
             points.push([x, y]);
         }

@@ -1,14 +1,32 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useScene } from '../../context/SceneContext';
+import { ABOUT_OVERLAY, TOOLS_OVERLAY, RESUME_OVERLAY } from '../../config/portfolioContent';
 import gsap from 'gsap';
 import { TextPlugin } from 'gsap/TextPlugin';
 import '../../styles/GlobalOverlay.scss';
 
 gsap.registerPlugin(TextPlugin);
 
+const WIDE_LAYOUTS = new Set(['certificate_grid', 'about_sheet', 'tools_grid', 'resume_sheet']);
+
+const BOLD_PHRASES = [
+    'Syed Rayyan',
+    'Mirai School of Technology',
+    'Data Structures & Algorithms, Full-Stack Development, and Artificial Intelligence',
+    'C++, JavaScript, React.js, Node.js, Express.js, and MongoDB',
+    'Generative AI, Retrieval-Augmented Generation (RAG), AI Agents, and intelligent automation',
+];
+
+function renderHighlightedParagraph(text) {
+    const escaped = BOLD_PHRASES.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const regex = new RegExp(`(${escaped.join('|')})`, 'g');
+    return text.split(regex).map((part, idx) => (
+        BOLD_PHRASES.includes(part) ? <strong key={idx}>{part}</strong> : part
+    ));
+}
+
 const GlobalOverlay = () => {
-    const { overlayContent, closeOverlay } = useScene();
-    const [isVisible, setIsVisible] = useState(false);
+    const { overlayContent, openOverlay, closeOverlay } = useScene();
     const [animateOpen, setAnimateOpen] = useState(false);
 
     // Check if mobile based on window width
@@ -22,27 +40,22 @@ const GlobalOverlay = () => {
 
     useEffect(() => {
         if (overlayContent) {
-            setIsVisible(true);
             // Delay animation to allow DOM mount and initial 'closed' layout paint
             const delayAnim = setTimeout(() => {
                 setAnimateOpen(true);
             }, 50); // 50ms is safe for React render + browser paint
             return () => clearTimeout(delayAnim);
         } else {
-            setAnimateOpen(false);
-            // Wait for exit animation (should match transition duration ~0.6-1s)
-            const timer = setTimeout(() => setIsVisible(false), 800);
-            return () => clearTimeout(timer);
+            const closeTimer = setTimeout(() => setAnimateOpen(false), 0);
+            return () => clearTimeout(closeTimer);
         }
     }, [overlayContent]);
 
     // Keep content visible during exit animation using a dedicated cache
-    const [cachedContent, setCachedContent] = useState(null);
-    useEffect(() => {
-        if (overlayContent) {
-            setCachedContent(overlayContent);
-        }
-    }, [overlayContent]);
+    const [cachedContent, setCachedContent] = useState(overlayContent);
+    if (overlayContent && overlayContent !== cachedContent) {
+        setCachedContent(overlayContent);
+    }
 
     // Wyłączamy "return null", żeby ciężkie filtry rozmycia i SVG były osadzone w DOM 
     // i nie powodowały zacięć podczas pierwszego wywołania.
@@ -65,18 +78,28 @@ const GlobalOverlay = () => {
     const content = overlayContent || cachedContent || dummyGridContent;
 
     // Propagate animateOpen state to control CSS transitions
-    return <ContentCard content={content} isOpen={animateOpen} onClose={closeOverlay} isMobile={isMobile} />;
+    return <ContentCard content={content} isOpen={animateOpen} onClose={closeOverlay} onSelectContent={openOverlay} isMobile={isMobile} />;
 };
 
-const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
-    if (!content) return null;
+const ContentCard = ({ content, isOpen, onClose, onSelectContent, isMobile }) => {
+    const label = content?.platformConfig?.label || 'Content';
+    const isWideSheet = WIDE_LAYOUTS.has(content?.layout);
+    const [copiedValue, setCopiedValue] = useState(null);
+    const copied = Boolean(content?.copyValue && copiedValue === content.copyValue);
 
-    const label = content.platformConfig?.label || 'Content';
+    const handleCopy = () => {
+        if (!content?.copyValue) return;
+        const val = content.copyValue;
+        navigator.clipboard?.writeText(val).then(() => {
+            setCopiedValue(val);
+            setTimeout(() => setCopiedValue((prev) => (prev === val ? null : prev)), 2000);
+        }).catch(() => {});
+    };
 
     // GSAP TextPlugin typing effect for description
     const descriptionRef = useRef(null);
     useEffect(() => {
-        if (isOpen && content.description && descriptionRef.current && content.layout !== 'certificate_grid') {
+        if (isOpen && content?.description && descriptionRef.current && !isWideSheet) {
             gsap.killTweensOf(descriptionRef.current);
             gsap.fromTo(descriptionRef.current,
                 { text: "" },
@@ -88,7 +111,7 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                 }
             );
         }
-    }, [isOpen, content]);
+    }, [isOpen, content, isWideSheet]);
 
     // Custom scrollbar state
     const scrollContainerRef = useRef(null);
@@ -133,8 +156,11 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
         };
     }, [updateThumbPosition, content]);
 
-    // Recalculate on content/open change
+    // Recalculate and reset scroll position on content/open change
     useEffect(() => {
+        if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = 0;
+        }
         const timer = setTimeout(updateThumbPosition, 200);
         return () => clearTimeout(timer);
     }, [isOpen, content, updateThumbPosition]);
@@ -202,6 +228,8 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
         }
     };
 
+    if (!content) return null;
+
     // --- STYLES & ANIMATION CONFIG ---
     // Spring ease for that "pop" effect
     const transitionSpring = 'transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.8s ease';
@@ -237,7 +265,7 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
     });
 
     // --- KONFIGURACJA MASKI (SPOTLIGHT - CZARNA DZIURA) ---
-    const maskStyle = (content.layout === 'certificate_grid') ? {
+    const maskStyle = isWideSheet ? {
         maskImage: 'none',
         WebkitMaskImage: 'none'
     } : isMobile ? {
@@ -311,8 +339,8 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                         fontFamily: "'Cabin Sketch', cursive", // Hand-drawn vibe
                         pointerEvents: 'auto', // Re-enable clicks for the card
                         ...cardStyle,
-                        // Override styles for grid layout to be centered and wider
-                        ...(content.layout === 'certificate_grid' ? {
+                        // Override styles for grid/sheet layouts to be centered and wider
+                        ...(isWideSheet ? {
                             // Make it centered and wide on desktop
                             width: isMobile ? '95vw' : 'clamp(300px, 90vw, 1200px)',
                             height: 'clamp(500px, 85vh, 900px)',
@@ -406,24 +434,29 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                         </button>
                     </div>
 
-                    {/* === LAYOUT: CERTIFICATE GRID === */}
-                    {content.layout === 'certificate_grid' ? (
+                    {/* === WIDE TORN-PAPER SHEET LAYOUTS (Certificates / About Me / Tools) === */}
+                    {isWideSheet ? (
                         <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
                             <div
                                 ref={scrollContainerRef}
                                 className="awards-scroll-container"
                                 style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(280px, 1fr))',
-                                    alignContent: 'start',
+                                    ...(content.layout === 'certificate_grid' ? {
+                                        display: 'grid',
+                                        gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(280px, 1fr))',
+                                        alignContent: 'start',
+                                        gap: isMobile ? '1rem' : '2rem',
+                                    } : {
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                    }),
                                     height: '100%',
                                     overflowY: 'auto',
                                     overflowX: 'hidden',
-                                    gap: isMobile ? '1rem' : '2rem',
-                                    padding: isMobile ? '1rem 0.5rem 2rem 0.5rem' : '1rem 2rem 2rem 1rem',
+                                    padding: isMobile ? '0.75rem 0.5rem 2rem 0.5rem' : '0.75rem 2rem 2rem 0.5rem',
                                     ...getStaggerStyle(200)
                                 }}>
-                                {content.items?.map((item, index) => (
+                                {content.layout === 'certificate_grid' && content.items?.map((item, index) => (
                                     <div key={index} style={{
                                         display: 'flex',
                                         flexDirection: 'column',
@@ -433,12 +466,13 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                                         border: '2px solid #1a1a1a',
                                         boxShadow: '4px 4px 0px rgba(0,0,0,0.1)',
                                         transition: 'transform 0.2s',
-                                        cursor: 'pointer',
+                                        cursor: item.url || content.url ? 'pointer' : 'default',
                                         borderRadius: '2px 255px 3px 255px / 255px 5px 225px 3px'
                                     }}
                                         onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
                                         onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                                        onClick={() => window.open(item.url || content.url || '#', '_blank')}
+                                        aria-disabled={!(item.url || content.url)}
+                                        onClick={item.url || content.url ? () => window.open(item.url || content.url, '_blank', 'noopener,noreferrer') : undefined}
                                     >
                                         <div style={{
                                             position: 'relative',
@@ -474,6 +508,155 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                                         </div>
                                     </div>
                                 ))}
+
+                                {content.layout === 'about_sheet' && content.about && (
+                                    <div className="about-sheet-body">
+                                        {content.education && (
+                                            <div className="about-pill-row">
+                                                <span className="about-pill">{content.about.school}</span>
+                                                <span className="about-pill">{content.education.degree}</span>
+                                                <span className="about-pill">{content.education.duration}</span>
+                                                <span className="about-pill">{content.education.location}</span>
+                                            </div>
+                                        )}
+                                        <div className="about-focus-banner">
+                                            Primary Focus: {content.about.focus}
+                                        </div>
+                                        <div className="about-paragraphs">
+                                            {content.about.paragraphs.map((paragraph, index) => (
+                                                <p key={index}>{renderHighlightedParagraph(paragraph)}</p>
+                                            ))}
+                                        </div>
+                                        <div className="about-drives-box">
+                                            <h3>{content.about.drivesTitle}</h3>
+                                            <ul>
+                                                {content.about.drives.map((item, index) => (
+                                                    <li key={index}>{item}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                        <div className="about-goal-box">
+                                            <strong>My Goal:</strong> {content.about.goal}
+                                        </div>
+                                        <p className="about-motto">“{content.about.motto}”</p>
+                                        <div className="sheet-switch-row">
+                                            <button
+                                                type="button"
+                                                className="studio-action-button"
+                                                onClick={() => onSelectContent?.(RESUME_OVERLAY)}
+                                            >
+                                                View Resume →
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="studio-action-button"
+                                                onClick={() => onSelectContent?.(TOOLS_OVERLAY)}
+                                            >
+                                                View My Tools →
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {content.layout === 'tools_grid' && (
+                                    <div className="about-sheet-body">
+                                        <p className="tools-sheet-intro">
+                                            Core languages, full-stack frameworks, databases, Generative AI / RAG tooling, and daily developer tools I build with.
+                                        </p>
+                                        <div className="tools-category-grid">
+                                            {content.groups?.map((group) => (
+                                                <div key={group.category} className="tools-category-card">
+                                                    <h3>{group.category}</h3>
+                                                    <div className="tools-chip-list">
+                                                        {group.tools.map((tool) => (
+                                                            <span key={tool} className="tools-chip">{tool}</span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="sheet-switch-row">
+                                            <button
+                                                type="button"
+                                                className="studio-action-button"
+                                                onClick={() => onSelectContent?.(RESUME_OVERLAY)}
+                                            >
+                                                View Resume →
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="studio-action-button"
+                                                onClick={() => onSelectContent?.(ABOUT_OVERLAY)}
+                                            >
+                                                Read About Me →
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {content.layout === 'resume_sheet' && (
+                                    <div className="about-sheet-body">
+                                        <div className="resume-actions-bar">
+                                            <div className="resume-action-links">
+                                                <a
+                                                    href={content.pdfUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="studio-action-button"
+                                                >
+                                                    Open Full PDF ↗
+                                                </a>
+                                                <a
+                                                    href={content.pdfUrl}
+                                                    download="Syed_Rayyan_Resume.pdf"
+                                                    className="studio-action-button"
+                                                >
+                                                    Download Resume ↓
+                                                </a>
+                                            </div>
+                                            {content.languages?.length > 0 && (
+                                                <span className="about-pill">
+                                                    Languages: {content.languages.join(', ')}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="resume-pages-stack">
+                                            {content.pages?.map((page) => (
+                                                <a
+                                                    key={page.label}
+                                                    href={content.pdfUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="resume-page-card"
+                                                    title={`Open ${page.label} in PDF viewer`}
+                                                >
+                                                    <img
+                                                        src={page.image}
+                                                        alt={`Syed Rayyan Resume — ${page.label}`}
+                                                        style={{ aspectRatio: page.aspectRatio }}
+                                                    />
+                                                    <div className="resume-page-caption">{page.label} · Click to open PDF ↗</div>
+                                                </a>
+                                            ))}
+                                        </div>
+                                        <div className="sheet-switch-row">
+                                            <button
+                                                type="button"
+                                                className="studio-action-button"
+                                                onClick={() => onSelectContent?.(ABOUT_OVERLAY)}
+                                            >
+                                                Read About Me →
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="studio-action-button"
+                                                onClick={() => onSelectContent?.(TOOLS_OVERLAY)}
+                                            >
+                                                View My Tools →
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Custom torn-paper scrollbar */}
@@ -530,16 +713,29 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                             <div style={{
                                 marginTop: 'auto',
                                 paddingTop: '1rem',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.6rem',
                                 ...getStaggerStyle(400)
                             }}>
                                 <a
-                                    href={content.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    href={content.url || undefined}
+                                    aria-disabled={!content.url}
+                                    target={content.url && /^https?:\/\//i.test(content.url) ? '_blank' : undefined}
+                                    rel={content.url && /^https?:\/\//i.test(content.url) ? 'noopener noreferrer' : undefined}
                                     className="studio-action-button"
                                 >
-                                    Open Link ↗
+                                    {content.url ? (content.actionLabel || 'Open Link ↗') : 'Link unavailable'}
                                 </a>
+                                {content.copyValue && (
+                                    <button
+                                        type="button"
+                                        onClick={handleCopy}
+                                        className="studio-action-button studio-copy-button"
+                                    >
+                                        {copied ? 'Copied!' : (content.copyLabel || 'Copy')}
+                                    </button>
+                                )}
                             </div>
                         </>
                     )}

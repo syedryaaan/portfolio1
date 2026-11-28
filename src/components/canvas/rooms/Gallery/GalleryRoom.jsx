@@ -1,5 +1,6 @@
+import { FALLBACK_PROJECTS } from '../../../../config/portfolioContent';
 import { useRef, useState, useMemo, useEffect, forwardRef, useImperativeHandle, memo } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { Text, useTexture, Float, PositionalAudio } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -33,48 +34,8 @@ export const GALLERY_INTERACTION_AUDIO_SETTINGS = {
     rolloff: 2        // How fast the sound fades away (exponential)
 };
 
-// Define the unique projects and their textures
-const FALLBACK_PROJECTS = [
-    {
-        id: 'monetune',
-        title: 'MONETUNE',
-        front: '/textures/gallery/monetuneprzod.webp',
-        painted: '/textures/gallery/monetuneprzod_painted.webp',
-        url: 'https://monetune.pl',
-        description: 'MoneTune is a step-by-step blueprint that teaches beginners how to generate passive income using AI-created music. Without any musical skills, you will learn how to easily produce professional tracks, publish them on platforms like Spotify, and monetize your digital assets.',
-        techStack: ['/textures/gallery/wordpresslogo.webp', '/textures/gallery/elementorlogo.webp', '/textures/gallery/phplogo.webp', '/textures/gallery/csslogo.webp']
-    },
-    {
-        id: 'timber',
-        title: 'TIMBERKITTY',
-        front: '/textures/gallery/timberkittyprzod.webp',
-        painted: '/textures/gallery/timberkittyprzod_painted.webp',
-        url: 'https://timberkitty.netlify.app',
-        description: 'TimberKitty is an addictive, free-to-play browser arcade game built in pure JavaScript. Players control a lumberjack cat to chop wood, save birds, complete daily missions, and compete on global leaderboards.',
-        techStack: ['/textures/gallery/jslogo.webp', '/textures/gallery/htmllogo.webp', '/textures/gallery/csslogo.webp', '/textures/gallery/firebaselogo.webp']
-    },
-    {
-        id: 'young',
-        title: 'YOUNG MULTI',
-        front: '/textures/gallery/youngmultiprzod.webp',
-        painted: '/textures/gallery/youngmultiprzod_painted.webp',
-        url: 'https://young-multi-strona.netlify.app',
-        description: 'A sleek, modern concept website dedicated to the Polish rapper and creator Young Multi. It serves as a promotional landing page designed to highlight his personal brand, music, and online presence.',
-        techStack: ['/textures/gallery/reactlogo.webp', '/textures/gallery/tailwindlogo.webp', '/textures/gallery/htmllogo.webp', '/textures/gallery/netlifylogo.webp']
-    },
-    {
-        id: 'bio',
-        title: 'BIO',
-        front: '/textures/gallery/bioprzod.webp',
-        painted: '/textures/gallery/bioprzod_painted.webp',
-        url: 'https://tomkingbio.netlify.app',
-        description: 'A fast, modern personal bio page serving as a central hub for my digital footprint. It showcases my latest coding projects, web development services, YouTube videos, and recommended music artists.',
-        techStack: ['/textures/gallery/htmllogo.webp', '/textures/gallery/csslogo.webp', '/textures/gallery/jslogo.webp', '/textures/gallery/netlifylogo.webp']
-    },
-];
-
-const PROJECT_COUNT = 10; // Keep the count for the infinite scroll feel
-const GAP = 2.5;
+// Card spacing on the clothesline (renders only the configured projects without duplicating)
+const GAP = 2.6;
 
 // Zmień te wartości aby dopasować proporcje ptaka (legacy ratio 1.41)
 const BIRD_WIDTH = 0.49;
@@ -86,7 +47,7 @@ const BIRD_HEIGHT = 0.35;
 const RIGHT_CROP_AMOUNT = 0.2;
 
 const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
-    const { openOverlay, isTeleporting } = useScene();
+    const { isTeleporting } = useScene();
     const { showTutorial, unlockAchievement, hidePopup } = useAchievements();
     const { globalVolume, isMuted } = useAudio();
     const effectiveVolume = isMuted ? 0 : AUDIO_SETTINGS.volume * globalVolume;
@@ -99,7 +60,6 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     }, [effectiveVolume]);
 
     const groupRef = useRef();
-    const [scrollOffset, setScrollOffset] = useState(0);
     const targetScroll = useRef(0);
     const currentScroll = useRef(0);
     const [selectedCard, setSelectedCard] = useState(null);
@@ -124,7 +84,10 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
         if (isTeleporting) wasTeleportedRef.current = true;
     }, [isTeleporting]);
 
+    const tutorialTimerRef = useRef(null);
+
     useEffect(() => {
+        let timer;
         // When the room officially shows up (doors open and user flies in)
         if (showRoom && !isWarmup) {
             if (wasTeleportedRef.current || isTeleporting) {
@@ -139,15 +102,38 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 animatePaint(0.2, 2.5);
                 
                 // Re-enable interactions once painting finishes
-                setTimeout(() => {
+                timer = setTimeout(() => {
                     setIsTransitioning(false);
                 }, 2700); // 0.2 + 2.5
             }
         } else {
             // Immediately reveal for warmup or hide if not showing
             uniformsData.uPaintProgress.value = 1.0;
+            setIsTransitioning(false);
         }
-    }, [showRoom, isWarmup, isTeleporting]);
+        return () => {
+            if (timer) clearTimeout(timer);
+        };
+    }, [showRoom, isWarmup, isTeleporting, animatePaint, resetPaint, uniformsData.uPaintProgress]);
+
+    useEffect(() => {
+        return () => {
+            if (tutorialTimerRef.current) clearTimeout(tutorialTimerRef.current);
+        };
+    }, []);
+
+    // Close any open card and re-center when leaving the room
+    useEffect(() => {
+        if (!showRoom || isExiting) {
+            setSelectedCard(null);
+            gsap.killTweensOf(targetScroll);
+            gsap.killTweensOf(currentScroll);
+            targetScroll.current = 0;
+            if (!showRoom) {
+                currentScroll.current = 0;
+            }
+        }
+    }, [showRoom, isExiting]);
 
     const handleCardClick = async (clickedIndex) => {
         if (globalIsAnimating || isTransitioning) return;
@@ -155,22 +141,21 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
         // Unlock inspect achievement
         unlockAchievement('gallery_inspect');
 
-        if (selectedCard === clickedIndex) {
-            setGlobalIsAnimating(true);
-            await cardRefs.current[clickedIndex].closeCard();
-            setSelectedCard(null);
-            setGlobalIsAnimating(false);
-        } else if (selectedCard !== null) {
-            setGlobalIsAnimating(true);
-            await cardRefs.current[selectedCard].closeCard();
-            setSelectedCard(null);
-            await cardRefs.current[clickedIndex].openCard();
-            setSelectedCard(clickedIndex);
-            setGlobalIsAnimating(false);
-        } else {
-            setGlobalIsAnimating(true);
-            await cardRefs.current[clickedIndex].openCard();
-            setSelectedCard(clickedIndex);
+        setGlobalIsAnimating(true);
+        try {
+            if (selectedCard === clickedIndex) {
+                await cardRefs.current[clickedIndex]?.closeCard();
+                setSelectedCard(null);
+            } else if (selectedCard !== null) {
+                await cardRefs.current[selectedCard]?.closeCard();
+                setSelectedCard(null);
+                await cardRefs.current[clickedIndex]?.openCard();
+                setSelectedCard(clickedIndex);
+            } else {
+                await cardRefs.current[clickedIndex]?.openCard();
+                setSelectedCard(clickedIndex);
+            }
+        } finally {
             setGlobalIsAnimating(false);
         }
     };
@@ -192,7 +177,7 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
             onReady?.();
 
             // Wait for the DoorSection 1.5s camera fly-in to finish before showing tutorial
-            setTimeout(() => {
+            tutorialTimerRef.current = setTimeout(() => {
                 if (!isWarmup) showTutorial('gallery_inspect');
             }, 2000);
         }
@@ -248,20 +233,15 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     
     useTexture(allLogos);
 
-    // Construct the full list of projects (repeated) with textures attached
+    // Construct the finite list of limited projects (no duplicates) with textures attached
     const projects = useMemo(() => {
-        return Array.from({ length: PROJECT_COUNT }).map((_, i) => {
-            const projectIndex = i % activeProjects.length;
-            const projectData = activeProjects[projectIndex];
-
-            // Extract front texture
-            const frontTex = projectTextures[projectIndex];
-            const paintedTex = paintedTextures[projectIndex];
+        return activeProjects.map((projectData, i) => {
+            const frontTex = projectTextures[i];
+            const paintedTex = paintedTextures[i];
 
             // Configure textures
             if (frontTex) {
                 frontTex.colorSpace = THREE.SRGBColorSpace;
-                // frontTex.encoding = THREE.sRGBEncoding;
             }
             if (paintedTex) {
                 paintedTex.colorSpace = THREE.SRGBColorSpace;
@@ -274,7 +254,7 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
             }
 
             // Map tech stack logos to the correct version (painted or regular)
-            const techStack = projectData.techStack.map(path => {
+            const techStack = (projectData.techStack || []).map(path => {
                 if (!canHover) return path; // Keep regular
                 const name = path.split('/').pop().replace('.webp', '');
                 if (name === 'csslogo') return '/textures/gallery/css3logo_painted.webp';
@@ -291,30 +271,27 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 techStack: techStack
             };
         });
-    }, [projectTextures, backTextureRaw, overlayTextureRaw]);
+    }, [projectTextures, backTextureRaw, overlayTextureRaw, activeProjects, canHover, paintedTextures]);
 
-    // Function to scroll to a specific project index
+    const maxScroll = Math.max(0, ((projects.length - 1) * GAP) / 2);
+
+    // Function to scroll smoothly to center a specific project index
     const scrollToIndex = (index, onComplete) => {
-        const totalWidth = PROJECT_COUNT * GAP;
-        const targetScrollValue = index * GAP;
-        const currentScrollValue = currentScroll.current;
+        const centerOffset = ((projects.length - 1) * GAP) / 2;
+        const finalTarget = (index * GAP) - centerOffset;
 
-        let diff = targetScrollValue - currentScrollValue;
-        const halfWidth = totalWidth / 2;
-        while (diff > halfWidth) diff -= totalWidth;
-        while (diff < -halfWidth) diff += totalWidth;
-
-        const finalTarget = currentScrollValue + diff;
+        gsap.killTweensOf(targetScroll);
+        gsap.killTweensOf(currentScroll);
 
         gsap.to(targetScroll, {
             current: finalTarget,
-            duration: 0.5,
+            duration: 0.45,
             ease: 'power2.inOut'
         });
 
         gsap.to(currentScroll, {
             current: finalTarget,
-            duration: 0.5,
+            duration: 0.45,
             ease: 'power2.inOut',
             onComplete: onComplete
         });
@@ -332,7 +309,11 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 if (!showRoom || selectedCard !== null || globalIsAnimating || isTransitioning) return;
                 const orig = e.event;
                 orig.preventDefault();
-                targetScroll.current += orig.deltaY * 0.005;
+                targetScroll.current = THREE.MathUtils.clamp(
+                    targetScroll.current + orig.deltaY * 0.005,
+                    -maxScroll,
+                    maxScroll
+                );
             },
             onPress: (e) => {
                 if (!showRoom || selectedCard !== null || globalIsAnimating || isTransitioning) return;
@@ -347,13 +328,17 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                 if (orig.touches && orig.touches.length === 1) {
                     const deltaX = lastTouchX.current - orig.touches[0].clientX;
                     lastTouchX.current = orig.touches[0].clientX;
-                    targetScroll.current += deltaX * 0.008;
+                    targetScroll.current = THREE.MathUtils.clamp(
+                        targetScroll.current + deltaX * 0.008,
+                        -maxScroll,
+                        maxScroll
+                    );
                 }
             }
         });
 
         return () => scrollObserver.kill();
-    }, [showRoom, selectedCard, globalIsAnimating]);
+    }, [showRoom, selectedCard, globalIsAnimating, isTransitioning, maxScroll]);
 
     useFrame((state, delta) => {
         currentScroll.current = THREE.MathUtils.lerp(currentScroll.current, targetScroll.current, delta * 5);
@@ -476,7 +461,7 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                             itemSize={3}
                         />
                     </bufferGeometry>
-                    <lineBasicMaterial color="#999999" onBeforeCompile={onBeforeCompile} transparent={true} needsUpdate={true} />
+                    <lineBasicMaterial color="#999999" onBeforeCompile={onBeforeCompile} customProgramCacheKey={() => 'floor-outline-paint'} transparent={true} />
                 </line>
 
                 {/* Railing */}
@@ -508,12 +493,12 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
                     {/* Proj Cards */}
                     {projects.map((project, i) => (
                         <ProjectCard
-                            key={i}
+                            key={project.id || i}
                             index={i}
                             ref={el => cardRefs.current[i] = el}
                             project={project}
                             clothespinTexture={clothespinTexture}
-                            total={PROJECT_COUNT}
+                            total={projects.length}
                             currentScroll={currentScroll}
                             materials={materials}
                             curve={curve}
@@ -687,7 +672,7 @@ const FlyingBird = ({ texture }) => {
 };
 
 // Sub-component for individual project cards
-const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, currentScroll, materials, curve, isSelected, scrollToIndex, onClick, isMobile, isTransitioning, paintProgress, roomOrigin }, ref) => {
+const ProjectCard = memo(forwardRef(({ index, total, project, clothespinTexture, currentScroll, materials: _materials, curve, isSelected, scrollToIndex, onClick, isMobile, isTransitioning, paintProgress, roomOrigin }, ref) => {
     const cardRef = useRef();
     const paperRef = useRef(); // Ref for the moving part (Paper)
     const materialRef = useRef();
@@ -702,11 +687,13 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
     const [hovered, setHovered] = useState(false);
     const [btnHovered, setBtnHovered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);  // True ONLY during flip animation
-    const [isScrolling, setIsScrolling] = useState(false);  // True during scroll phase
+    const [, setIsScrolling] = useState(false);  // True during scroll phase
 
     // Random sway properties
-    const swaySpeed = useRef(Math.random() * 0.2 + 0.3); // Slower sway speed
-    const swayOffset = useRef(Math.random() * 100);
+    const [swaySpeedVal] = useState(() => Math.random() * 0.2 + 0.3);
+    const [swayOffsetVal] = useState(() => Math.random() * 100);
+    const swaySpeed = useRef(swaySpeedVal); // Slower sway speed
+    const swayOffset = useRef(swayOffsetVal);
 
     // Audio Ref
     const paperAudioRef = useRef();
@@ -930,6 +917,19 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
         if (onClick) onClick(index);
     };
 
+    // Reset paper transforms if closed externally (e.g., exiting room while card is open)
+    useEffect(() => {
+        if (!isSelected && !isAnimating && paperRef.current) {
+            gsap.killTweensOf(paperRef.current.position);
+            gsap.killTweensOf(paperRef.current.rotation);
+            gsap.killTweensOf(paperRef.current.scale);
+            paperRef.current.position.set(0, -1.1, 0);
+            paperRef.current.rotation.set(0, 0, 0);
+            paperRef.current.scale.set(1, 1, 1);
+            if (materialRef.current) materialRef.current.bend = 0;
+        }
+    }, [isSelected, isAnimating]);
+
     // Cursor change on hover
     useEffect(() => {
         if (btnHovered && isSelected) {
@@ -1052,10 +1052,9 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
         // Skip position updates ONLY during flip animation, NOT during scroll
         if (isAnimating || isSelected) return;
 
-        const totalWidth = PROJECT_COUNT * GAP; // GAP is available in scope because we are in the file where GAP is defined
-        let rawX = (index * GAP) - currentScroll.current;
-        const halfWidth = totalWidth / 2;
-        let displayX = ((rawX + halfWidth) % totalWidth + totalWidth) % totalWidth - halfWidth;
+        // Center finite list of projects symmetrically along the clothesline
+        const centerOffset = ((total - 1) * GAP) / 2;
+        const displayX = (index * GAP) - centerOffset - currentScroll.current;
 
         const u = (displayX + 16) / 32;
         const safeU = THREE.MathUtils.clamp(u, 0, 1);
@@ -1136,7 +1135,6 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
                         mapBack={project.backTexture}
                         mapPainted={project.paintedTexture}
                         side={THREE.DoubleSide}
-                        roughness={0.6}
                         paintProgress={paintProgress}
                         roomOrigin={roomOrigin}
                     />
@@ -1169,7 +1167,7 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
                         anchorY="middle"
                         fillOpacity={0} // Start hidden
                     >
-                        OPEN PROJECT
+                        {project.url ? 'OPEN PROJECT' : 'LINK UNAVAILABLE'}
                     </Text>
 
                     {/* Warstwa 3: Niewidoczny hit-area pokrywający cały przycisk - łapie WSZYSTKIE eventy */}
@@ -1178,13 +1176,13 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
                         onClick={(e) => {
                             if (isSelected && !isTransitioning) {
                                 e.stopPropagation();
-                                window.open(project.url, '_blank');
+                                if (project.url) window.open(project.url, '_blank', 'noopener,noreferrer');
                             }
                         }}
                         onPointerEnter={(e) => {
                             if (isSelected && !isTransitioning) {
                                 e.stopPropagation();
-                                setBtnHovered(true);
+                                setBtnHovered(Boolean(project.url));
                             }
                         }}
                         onPointerLeave={(e) => {
@@ -1231,7 +1229,7 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
                         textAlign="center"
                         fillOpacity={0} // Start hidden
                     >
-                        {project.description || "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco."}
+                        {project.description}
                     </Text>
                 </group>
 
@@ -1243,15 +1241,17 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
                 >
                     <Text
                         ref={techTextRef}
+                        maxWidth={1.25}
+                        textAlign="center"
                         position={[0, 0.15, 0.01]}
-                        fontSize={0.08}
+                        fontSize={project.technologies ? 0.064 : 0.08}
                         color="#1c1c1c"
                         font="/fonts/CabinSketch-Bold.ttf"
                         anchorX="center"
                         anchorY="middle"
                         fillOpacity={0} // Start hidden
                     >
-                        TECH STACK
+                        {project.technologies ? `TECH STACK\n${project.technologies.join(' · ')}` : 'TECH STACK'}
                     </Text>
 
                     {/* Kontener na loga układane poziomo */}
@@ -1292,7 +1292,7 @@ const ProjectCard = memo(forwardRef(({ index, project, clothespinTexture, curren
                     anchorY="middle"
                     fillOpacity={0} // Start hidden
                 >
-                    {project.title}
+                    {project.shortTitle || project.title}
                 </Text>
 
                 <PositionalAudio

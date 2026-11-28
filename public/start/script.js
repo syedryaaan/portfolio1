@@ -130,12 +130,18 @@ if (scrubVideo && window.matchMedia('(hover: hover)').matches) {
       if (isMetadataLoaded || scrubVideo.readyState >= 1) {
         try {
           scrubVideo.currentTime = currentTime;
-        } catch (e) {}
+        } catch {
+          // Ignore seek errors while video metadata is still buffering
+        }
       }
       rafId = requestAnimationFrame(updateVideo);
     } else {
       // Wyrównanie do celu na sam koniec
-      try { scrubVideo.currentTime = targetTime; } catch(e){}
+      try {
+        scrubVideo.currentTime = targetTime;
+      } catch {
+        // Ignore seek errors while video metadata is still buffering
+      }
       currentTime = targetTime;
       rafId = null;
     }

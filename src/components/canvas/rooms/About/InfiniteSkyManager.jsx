@@ -1,5 +1,7 @@
-import { useState, useRef, useMemo, useEffect } from 'react';
-import { useFrame, useLoader, useThree } from '@react-three/fiber';
+import { AWARDS_DATA, ABOUT_OVERLAY, TOOLS_OVERLAY, RESUME_OVERLAY } from '../../../../config/portfolioContent';
+import { profile } from '../../../../config/profile';
+import { useState, useRef, useEffect } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
 import { Text, PositionalAudio } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -31,7 +33,7 @@ export const BALLOON_AUDIO_SETTINGS = {
 /**
  * Reusable Button Component with Hover Effect + Brush-Stroke Reveal
  */
-const AwardButton = ({ onClick, texture, paintedTexture, width, height, position, onHoverChange }) => {
+const AwardButton = ({ onClick, texture, paintedTexture, width, height, position, onHoverChange, label = 'VIEW', fontSize = 0.25 }) => {
     const isTouch = isTouchDevice();
     const meshRef = useRef();
     const buttonRevealRef = useRef(); // RevealBasicMaterial ref for button sketch
@@ -128,13 +130,13 @@ const AwardButton = ({ onClick, texture, paintedTexture, width, height, position
             </mesh>
             <Text
                 position={[0, 0, 0.05]}
-                fontSize={0.25}
+                fontSize={fontSize}
                 color="#1a1a1a"
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/CabinSketch-Bold.ttf"
             >
-                VIEW
+                {label}
             </Text>
         </group>
     );
@@ -258,10 +260,15 @@ const InfiniteSkyManager = ({ scrollProgressRef }) => {
  * Elements spread apart as they approach camera
  */
 const IntroMilestone = ({ z, scrollProgressRef }) => {
-    // Load avatar texture
-    const avatarTexture = useLoader(THREE.TextureLoader, '/textures/about/awatarnachmurce.webp');
-    const { camera, viewport } = useThree();
     const isTouch = isTouchDevice();
+    const { openOverlay } = useScene();
+
+    // Load avatar & button textures
+    const avatarTexture = useLoader(THREE.TextureLoader, '/textures/about/awatarnachmurce.webp');
+    const buttonTexture = useLoader(THREE.TextureLoader, '/textures/about/button.webp');
+    const buttonPaintedTexture = useLoader(THREE.TextureLoader, isTouch ? '/textures/about/button.webp' : '/textures/about/button_painted.webp');
+    buttonTexture.colorSpace = THREE.SRGBColorSpace;
+    buttonPaintedTexture.colorSpace = THREE.SRGBColorSpace;
 
     // Refs for all animated elements
     const groupRef = useRef();
@@ -270,9 +277,14 @@ const IntroMilestone = ({ z, scrollProgressRef }) => {
     const avatarRef = useRef();
     const motto1Ref = useRef();
     const motto2Ref = useRef();
+    const aboutBtnRef = useRef();
+    const resumeBtnRef = useRef();
+    const toolsBtnRef = useRef();
 
     // Base positions
-    const baseY = 2;
+    const baseY = 2.05;
+    const buttonHeight = 0.36;
+    const buttonWidth = buttonHeight * (894 / 208);
 
     // Calculate aspect ratio
     // LEGACY FIX: Use original dimensions (2816x1536) to prevent stretching
@@ -338,6 +350,15 @@ const IntroMilestone = ({ z, scrollProgressRef }) => {
         if (motto2Ref.current) {
             motto2Ref.current.position.x = -spreadFactor * maxSpread * 0.5;
         }
+        if (aboutBtnRef.current) {
+            aboutBtnRef.current.position.x = -1.95 - spreadFactor * maxSpread * 0.45;
+        }
+        if (resumeBtnRef.current) {
+            resumeBtnRef.current.position.y = -1.25 - spreadFactor * 3.0;
+        }
+        if (toolsBtnRef.current) {
+            toolsBtnRef.current.position.x = 1.95 + spreadFactor * maxSpread * 0.45;
+        }
     });
 
     return (
@@ -345,27 +366,27 @@ const IntroMilestone = ({ z, scrollProgressRef }) => {
             {/* Main title - Name (spreads left) */}
             <Text
                 ref={titleRef}
-                position={[0, 5, 0.1]}
+                position={[0, 5.05, 0.1]}
                 fontSize={0.8}
                 color="#1a1a1a"
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/RubikScribble-Regular.ttf"
             >
-                TOMASZ SZMAJDA
+                {profile.name}
             </Text>
 
-            {/* Subtitle - Brand (spreads right) */}
+            {/* Subtitle - School & Role (spreads right) */}
             <Text
                 ref={brandRef}
                 position={[0, 4.3, 0.1]}
-                fontSize={0.45}
+                fontSize={0.4}
                 color="#4a4a4a"
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/CabinSketch-Regular.ttf"
             >
-                (ITOM)
+                {`${profile.aboutMe.school} • ${profile.shortRole}`}
             </Text>
 
             {/* Avatar on cloud - floating + spreads up-left */}
@@ -379,96 +400,85 @@ const IntroMilestone = ({ z, scrollProgressRef }) => {
                 />
             </mesh>
 
-            {/* Motto - Line 1 (spreads right) */}
+            {/* Primary Focus - Line 1 (spreads right) */}
             <Text
                 ref={motto1Ref}
                 position={[0, 0, 0.1]}
                 fontSize={0.32}
-                color="#555555"
+                color="#444444"
                 anchorX="center"
                 anchorY="middle"
-                font="/fonts/CabinSketch-Regular.ttf"
-                fontStyle="italic"
+                font="/fonts/CabinSketch-Bold.ttf"
             >
-                "Crafting digital experiences
+                Data Structures & Algorithms • Full-Stack • AI
             </Text>
 
             {/* Motto - Line 2 (spreads left) */}
             <Text
                 ref={motto2Ref}
-                position={[0, -0.5, 0]}
-                fontSize={0.32}
+                position={[0, -0.52, 0.1]}
+                fontSize={0.28}
                 color="#555555"
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/CabinSketch-Regular.ttf"
                 fontStyle="italic"
             >
-                that push creative boundaries"
+                I believe in learning by building, one line of code at a time.
             </Text>
+
+            {/* Quick-open buttons for About Me, Resume, and My Tools sheets */}
+            <group ref={aboutBtnRef} position={[-1.95, -1.25, 0.15]}>
+                <AwardButton
+                    label="ABOUT ME"
+                    fontSize={0.18}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openOverlay(ABOUT_OVERLAY);
+                    }}
+                    texture={buttonTexture}
+                    paintedTexture={buttonPaintedTexture}
+                    width={buttonWidth}
+                    height={buttonHeight}
+                    position={[0, 0, 0]}
+                />
+            </group>
+
+            <group ref={resumeBtnRef} position={[0, -1.25, 0.15]}>
+                <AwardButton
+                    label="RESUME"
+                    fontSize={0.18}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openOverlay(RESUME_OVERLAY);
+                    }}
+                    texture={buttonTexture}
+                    paintedTexture={buttonPaintedTexture}
+                    width={buttonWidth}
+                    height={buttonHeight}
+                    position={[0, 0, 0]}
+                />
+            </group>
+
+            <group ref={toolsBtnRef} position={[1.95, -1.25, 0.15]}>
+                <AwardButton
+                    label="MY TOOLS"
+                    fontSize={0.18}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openOverlay(TOOLS_OVERLAY);
+                    }}
+                    texture={buttonTexture}
+                    paintedTexture={buttonPaintedTexture}
+                    width={buttonWidth}
+                    height={buttonHeight}
+                    position={[0, 0, 0]}
+                />
+            </group>
         </group>
     );
 };
 
-/**
- * MOCK DATA FOR AWARDS
- */
-const AWARDS_DATA = {
-    featured: {
-        id: 'award-featured',
-        layout: 'certificate_grid',
-        title: 'Featured Projects Collection',
-        items: [
-            { label: 'Featured - Awwwards', date: 'May 2025', image: '/textures/about/FEATURED.webp', url: 'https://awwwards.com' },
-            { label: 'Featured - CSS Design Awards', date: 'June 2025', image: '/textures/about/FEATURED.webp', url: 'https://cssdesignawards.com' },
-            { label: 'Featured - The FWA', date: 'July 2025', image: '/textures/about/FEATURED.webp', url: 'https://thefwa.com' },
-            { label: 'Featured - Behance', date: 'August 2025', image: '/textures/about/FEATURED.webp', url: 'https://behance.net' },
-        ],
-        platformConfig: {
-            label: 'HONOR',
-            color: '#1a1a1a',
-            icon: '⭐'
-        }
-    },
-    sotd: {
-        id: 'award-sotd',
-        layout: 'certificate_grid',
-        title: 'Site of the Day Awards',
-        items: [
-            { label: 'SOTD - GSAP', date: 'February 13, 2026', image: '/textures/about/SOTDAYYOUNGMULTIGSAP.webp', url: 'https://www.linkedin.com/posts/greensock_site-of-the-day-young-multi-this-immersive-activity-7427567524940017664-zU2n?utm_source=share&utm_medium=member_desktop&rcm=ACoAAE3TV6UBqXoaJXUN5-1s3ij6SQJwTRAcbCM' },
-            { label: 'SOTD - CSS Winner', date: 'January 24, 2026', image: '/textures/about/SOTDAYYOUNGMULTICSSWINNER.webp', url: 'https://www.csswinner.com/details/young-multi-official-experience/19045' },
-            { label: 'SOTD - Orpetron', date: 'January 29, 2026', image: '/textures/about/SOTDAYYOUNGMULTIORPETRON.webp', url: 'https://orpetron.com/sites/young-multi/' },
-            { label: 'SOTD - Design Nominess', date: 'February 17, 2026', image: '/textures/about/SOTDAYYOUNGMULTIDESIGNNOMINESS.webp', url: 'https://www.designnominees.com/sites/young-multi' }
-        ],
-        platformConfig: {
-            label: 'AWARD',
-            color: '#1a1a1a',
-            icon: '🏆'
-        }
-    },
-    sotm: {
-        id: 'award-sotm',
-        layout: 'certificate_grid',
-        title: 'Site of the Month Awards',
-        items: [],
-        platformConfig: {
-            label: 'AWARD',
-            color: '#1a1a1a',
-            icon: '📅'
-        }
-    },
-    other: {
-        id: 'award-other',
-        layout: 'certificate_grid',
-        title: 'Other Awards',
-        items: [],
-        platformConfig: {
-            label: 'PRESTIGE',
-            color: '#1a1a1a',
-            icon: '👑'
-        }
-    }
-};
 
 /**
  * AWARDS Milestone - Floating Cards
@@ -479,7 +489,6 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
     const sanityAwards = useAwards();
     const awardsData = sanityAwards || AWARDS_DATA;
 
-    const { camera, viewport } = useThree();
     const isTouch = isTouchDevice();
     const { openOverlay } = useScene();
     const groupRef = useRef();
@@ -565,7 +574,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
         }
     };
 
-    useFrame((state) => {
+    useFrame(() => {
         if (!groupRef.current) return;
 
         const scrollProgress = scrollProgressRef?.current || 0;
@@ -624,7 +633,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                 anchorY="middle"
                 font="/fonts/RubikScribble-Regular.ttf"
             >
-                AWARDS
+                HIGHLIGHTS
             </Text>
 
             {/* === SOTD (behind SOTY, rendered second) === */}
@@ -673,7 +682,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                     anchorY="middle"
                     font="/fonts/CabinSketch-Bold.ttf"
                 >
-                    SOTD
+                    {sanityAwards ? 'SOTD' : 'TEAM LEAD'}
                 </Text>
                 {/* AWARD COUNT */}
                 <Text
@@ -734,7 +743,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                     anchorY="middle"
                     font="/fonts/CabinSketch-Bold.ttf"
                 >
-                    SOTM
+                    {sanityAwards ? 'SOTM' : 'OPEN SOURCE'}
                 </Text>
                 {/* AWARD COUNT */}
                 <Text
@@ -794,7 +803,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                     anchorY="middle"
                     font="/fonts/CabinSketch-Bold.ttf"
                 >
-                    OTHER
+                    {sanityAwards ? 'OTHER' : 'EDUCATION'}
                 </Text>
                 {/* AWARD COUNT */}
                 <Text
@@ -817,8 +826,6 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
  * UO Island (left) and Freelance Island (right) floating in clouds
  */
 const JourneyMilestone = ({ z, scrollProgressRef }) => {
-    const { camera, viewport } = useThree();
-    const isTouch = isTouchDevice();
     const groupRef = useRef();
     const uoRef = useRef();
     const freelanceRef = useRef();
@@ -915,7 +922,7 @@ const JourneyMilestone = ({ z, scrollProgressRef }) => {
                 anchorY="middle"
                 font="/fonts/CabinSketch-Regular.ttf"
             >
-                My path so far...
+                Mirai School of Technology • Open Source & AI
             </Text>
 
             {/* === UO ISLAND (Left) === */}
@@ -937,7 +944,7 @@ const JourneyMilestone = ({ z, scrollProgressRef }) => {
                     anchorY="middle"
                     font="/fonts/CabinSketch-Bold.ttf"
                 >
-                    2025-NOW
+                    2025 – 2029
                 </Text>
             </group>
 
@@ -960,7 +967,7 @@ const JourneyMilestone = ({ z, scrollProgressRef }) => {
                     anchorY="middle"
                     font="/fonts/CabinSketch-Bold.ttf"
                 >
-                    2023-NOW
+                    XSHostel
                 </Text>
             </group>
         </group>
@@ -975,21 +982,30 @@ const JourneyMilestone = ({ z, scrollProgressRef }) => {
 // Balloon configuration: size category, texture path, position offset
 // === EDYTUJ WYSOKOŚĆ TUTAJ (zmień wartość 'y' dla każdego balona) ===
 const BALLOON_CONFIG = [
-    // Large balloons (main skills) - front and center
-    { texture: '/textures/about/reactduzybalon.webp', paintedTexture: '/textures/about/reactduzybalon_painted.webp', label: 'React', size: 'large', x: -2.5, y: 2, z: 0.3, phase: 0 },
-    { texture: '/textures/about/threejsduzybalon.webp', paintedTexture: '/textures/about/threejsduzybalon_painted.webp', label: 'Three.js', size: 'large', x: 2.5, y: 2.5, z: 0.2, phase: 1.5 },
-    { texture: '/textures/about/GSAPduzybalon.webp', paintedTexture: '/textures/about/GSAPduzybalon_painted.webp', label: 'GSAP', size: 'large', x: 0, y: 3, z: 0.5, phase: 3 },
+    // Large balloons (core languages & frameworks) - front and center
+    { texture: '/textures/about/reactduzybalon.webp', paintedTexture: '/textures/about/reactduzybalon_painted.webp', label: 'React.js', size: 'large', x: -2.8, y: 2.0, z: 0.35, phase: 0 },
+    { texture: '/textures/about/tool-nodejs.webp', paintedTexture: '/textures/about/tool-nodejs_painted.webp', label: 'Node.js', size: 'large', x: 2.8, y: 2.4, z: 0.25, phase: 1.4 },
+    { texture: '/textures/about/tool-cpp.webp', paintedTexture: '/textures/about/tool-cpp_painted.webp', label: 'C++', size: 'large', x: 0, y: 2.35, z: 0.45, phase: 2.8 },
+    { texture: '/textures/about/JSSREDNIBALON.webp', paintedTexture: '/textures/about/JSSREDNIBALON_painted.webp', label: 'JavaScript', size: 'large', x: -5.2, y: 1.6, z: 0.05, phase: 0.7 },
+    { texture: '/textures/about/tool-python.webp', paintedTexture: '/textures/about/tool-python_painted.webp', label: 'Python', size: 'large', x: 5.2, y: 1.9, z: 0.05, phase: 3.9 },
 
-    // Medium balloons - scattered around
-    { texture: '/textures/about/JSSREDNIBALON.webp', paintedTexture: '/textures/about/JSSREDNIBALON_painted.webp', label: 'JavaScript', size: 'medium', x: -4, y: 1, z: -0.3, phase: 0.8 },
-    { texture: '/textures/about/csssrednibalon.webp', paintedTexture: '/textures/about/csssrednibalon_painted.webp', label: 'CSS', size: 'medium', x: 4, y: 1.5, z: -0.2, phase: 2.2 },
-    { texture: '/textures/about/nextjssrednibalon.webp', paintedTexture: '/textures/about/nextjssrednibalon_painted.webp', label: 'Next.js', size: 'medium', x: 0, y: 0.5, z: -0.4, phase: 4 },
+    // Medium balloons (web stack & databases)
+    { texture: '/textures/about/tool-express.webp', paintedTexture: '/textures/about/tool-express_painted.webp', label: 'Express.js', size: 'medium', x: -1.5, y: 0.35, z: -0.25, phase: 1.9 },
+    { texture: '/textures/about/tool-mongodb.webp', paintedTexture: '/textures/about/tool-mongodb_painted.webp', label: 'MongoDB', size: 'medium', x: 1.5, y: 0.45, z: -0.25, phase: 4.3 },
+    { texture: '/textures/about/tool-redux.webp', paintedTexture: '/textures/about/tool-redux_painted.webp', label: 'Redux', size: 'medium', x: -4.1, y: 0.4, z: -0.35, phase: 2.4 },
+    { texture: '/textures/about/tool-vite.webp', paintedTexture: '/textures/about/tool-vite_painted.webp', label: 'Vite', size: 'medium', x: 4.1, y: 0.55, z: -0.35, phase: 0.9 },
+    { texture: '/textures/about/tool-css3.webp', paintedTexture: '/textures/about/tool-css3_painted.webp', label: 'CSS3', size: 'medium', x: -6.4, y: 3.0, z: -0.45, phase: 3.3 },
+    { texture: '/textures/about/htmlmalybalon.webp', paintedTexture: '/textures/about/htmlmalybalon_painted.webp', label: 'HTML5', size: 'medium', x: 6.4, y: 3.2, z: -0.45, phase: 5.1 },
 
-    // Small balloons - background accents
-    { texture: '/textures/about/htmlmalybalon.webp', paintedTexture: '/textures/about/htmlmalybalon_painted.webp', label: 'HTML', size: 'small', x: -5.5, y: 2.5, z: -0.8, phase: 1.2 },
-    { texture: '/textures/about/gitmalybalon.webp', paintedTexture: '/textures/about/gitmalybalon_painted.webp', label: 'Git', size: 'small', x: 5.5, y: 3, z: -0.7, phase: 2.8 },
-    { texture: '/textures/about/figmamalybalon.webp', paintedTexture: '/textures/about/figmamalybalon_painted.webp', label: 'Figma', size: 'small', x: -3, y: 4.5, z: -0.5, phase: 3.5 },
-    { texture: '/textures/about/firebasemalybalon.webp', paintedTexture: '/textures/about/firebasemalybalon_painted.webp', label: 'Firebase', size: 'small', x: 3.5, y: 4, z: -0.6, phase: 4.5 },
+    // Small balloons (AI stack & developer tools)
+    { texture: '/textures/about/gitmalybalon.webp', paintedTexture: '/textures/about/gitmalybalon_painted.webp', label: 'Git', size: 'small', x: -5.6, y: 4.1, z: -0.75, phase: 1.1 },
+    { texture: '/textures/about/tool-github.webp', paintedTexture: '/textures/about/tool-github_painted.webp', label: 'GitHub', size: 'small', x: -3.2, y: 4.35, z: -0.65, phase: 2.7 },
+    { texture: '/textures/about/tool-vscode.webp', paintedTexture: '/textures/about/tool-vscode_painted.webp', label: 'VS Code', size: 'small', x: -1.4, y: 3.85, z: -0.7, phase: 4.1 },
+    { texture: '/textures/about/tool-postman.webp', paintedTexture: '/textures/about/tool-postman_painted.webp', label: 'Postman', size: 'small', x: 1.4, y: 3.9, z: -0.7, phase: 0.4 },
+    { texture: '/textures/about/tool-langchain.webp', paintedTexture: '/textures/about/tool-langchain_painted.webp', label: 'LangChain', size: 'small', x: 3.2, y: 4.45, z: -0.65, phase: 3.6 },
+    { texture: '/textures/about/tool-chromadb.webp', paintedTexture: '/textures/about/tool-chromadb_painted.webp', label: 'ChromaDB', size: 'small', x: 5.6, y: 4.1, z: -0.75, phase: 5.4 },
+    { texture: '/textures/about/tool-mongoose.webp', paintedTexture: '/textures/about/tool-mongoose_painted.webp', label: 'Mongoose', size: 'small', x: -2.4, y: -0.55, z: -0.55, phase: 4.8 },
+    { texture: '/textures/about/tool-rag.webp', paintedTexture: '/textures/about/tool-rag_painted.webp', label: 'RAG & AI', size: 'small', x: 2.4, y: -0.5, z: -0.55, phase: 1.7 },
 ];
 
 // Size multipliers for balloon categories
@@ -1001,7 +1017,6 @@ const SIZE_MULTIPLIERS = {
 
 // Individual balloon component
 const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => {
-    const { viewport } = useThree();
     const isTouch = isTouchDevice();
     const texture = useLoader(THREE.TextureLoader, config.texture);
     const paintedTextureUrl = isTouch ? config.texture : config.paintedTexture;
@@ -1015,7 +1030,6 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
     const popRef = useRef(0);
     const textFadeRef = useRef(1); // 1 = fully visible, 0 = hidden
     const respawnOffsetRef = useRef(0); // For floating back up after respawn
-    const balloonMatRef = useRef();
     const balloonRevealRef = useRef(); // RevealBasicMaterial ref for sketch
     const paintedMeshRef = useRef(); // Painted balloon mesh visibility
     const paintedMatRef = useRef(); // Painted balloon material opacity control
@@ -1044,7 +1058,9 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
     };
     
     const filename = config.texture.split('/').pop();
-    const aspect = legacyAspects[filename] || legacyAspects['default_small_medium'];
+    const aspect = filename.startsWith('tool-')
+        ? 0.5
+        : (legacyAspects[filename] || legacyAspects['default_small_medium']);
     const baseHeight = SIZE_MULTIPLIERS[config.size];
 
     const outerGroupRef = useRef();
@@ -1067,6 +1083,9 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
         } else {
             document.body.style.cursor = 'auto';
         }
+        return () => {
+            document.body.style.cursor = 'auto';
+        };
     }, [hovered, isPopping]);
 
     // Handle text fade out timer
@@ -1304,7 +1323,9 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
                     <Text
                         ref={textRef}
                         position={[0, 0, 0.1]}
-                        fontSize={baseHeight * 0.4}
+                        fontSize={Math.min(baseHeight * 0.34, (baseHeight * 1.35) / Math.max(4, config.label.length))}
+                        maxWidth={baseHeight * 1.8}
+                        textAlign="center"
                         color="#1a1a1a"
                         anchorX="center"
                         anchorY="middle"
@@ -1332,8 +1353,15 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
 };
 
 const SkillsMilestone = ({ z, scrollProgressRef }) => {
-    const { camera, viewport } = useThree();
     const isTouch = isTouchDevice();
+    const { openOverlay } = useScene();
+    const buttonTexture = useLoader(THREE.TextureLoader, '/textures/about/button.webp');
+    const buttonPaintedTexture = useLoader(THREE.TextureLoader, isTouch ? '/textures/about/button.webp' : '/textures/about/button_painted.webp');
+    buttonTexture.colorSpace = THREE.SRGBColorSpace;
+    buttonPaintedTexture.colorSpace = THREE.SRGBColorSpace;
+    const toolsButtonHeight = 0.38;
+    const toolsButtonWidth = toolsButtonHeight * (894 / 208);
+
     const groupRef = useRef();
     // P2: Use refs instead of state to avoid 60 re-renders/sec inside useFrame
     const revealFactorRef = useRef(0);
@@ -1392,27 +1420,42 @@ const SkillsMilestone = ({ z, scrollProgressRef }) => {
         <group ref={groupRef} position={[0, 0, z]}>
             {/* Title */}
             <Text
-                position={[0, 6, 0.5]}
-                fontSize={1.2}
+                position={[0, 6.35, 0.55]}
+                fontSize={1.15}
                 color="#1a1a1a"
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/RubikScribble-Regular.ttf"
             >
-                SKILLS
+                SKILLS & TOOLS
             </Text>
 
             {/* Subtitle */}
             <Text
-                position={[0, 5.2, 0.5]}
-                fontSize={0.35}
+                position={[0, 5.55, 0.55]}
+                fontSize={0.33}
                 color="#555555"
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/CabinSketch-Regular.ttf"
             >
-                Technologies I love working with
+                Languages, Full-Stack, AI Stack & Developer Tools
             </Text>
+
+            {/* Open full categorized Tools & Stack sheet */}
+            <AwardButton
+                label="VIEW ALL TOOLS"
+                fontSize={0.18}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    openOverlay(TOOLS_OVERLAY);
+                }}
+                texture={buttonTexture}
+                paintedTexture={buttonPaintedTexture}
+                width={toolsButtonWidth}
+                height={toolsButtonHeight}
+                position={[0, 4.85, 0.6]}
+            />
 
             {/* === FLOATING BALLOONS === */}
             {BALLOON_CONFIG.map((config, index) => (

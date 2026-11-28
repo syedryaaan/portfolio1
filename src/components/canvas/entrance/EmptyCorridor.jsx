@@ -7,7 +7,7 @@ import { useTexture } from '@react-three/drei';
  * EmptyCorridor Component
  * 
  * Simple corridor walls for loading phase.
- * No doors, no decorations, no ITOM - just the corridor structure.
+ * No doors, no decorations, no name - just the corridor structure.
  * Used during preloader auto-scroll.
  */
 const EmptyCorridor = ({ camera }) => {
@@ -57,7 +57,7 @@ const EmptyCorridor = ({ camera }) => {
 /**
  * Single empty corridor segment
  */
-const CorridorSegmentEmpty = ({ zStart, corridorWidth, corridorHeight, floorTexture }) => {
+const CorridorSegmentEmpty = ({ zStart, corridorWidth, corridorHeight: _corridorHeight, floorTexture }) => {
     const length = 40;
     const zCenter = zStart - length / 2;
 

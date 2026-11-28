@@ -1,5 +1,5 @@
 // =============================================================================
-// BASE STYLES - ITom Portfolio (3D Corridor Experience)
+// BASE STYLES - 3D Portfolio (3D Corridor Experience)
 // =============================================================================
 
 @use 'variables' as *;
@@ -29,6 +29,12 @@ body {
     overflow: hidden; // No scroll - 3D handles it
     @include smooth-text;
     @include hide-scrollbar;
+}
+
+// Accessible keyboard focus indicator
+:focus-visible {
+    outline: 2px solid #1a1a1a;
+    outline-offset: 3px;
 }
 
 // App container

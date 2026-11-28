@@ -23,7 +23,39 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_' }],
+    },
+  },
+  {
+    files: [
+      'server.js',
+      'seo-plugin.js',
+      'vite.config.js',
+      'config/**/*.js',
+      'models/**/*.js',
+      'scripts/**/*.{js,mjs}',
+      'tmp/**/*.js',
+      'functions/**/*.js',
+    ],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
+    files: [
+      'src/App.jsx',
+      'src/components/canvas/**/*.{js,jsx}',
+      'src/hooks/**/*.{js,jsx}',
+      'src/components/dom/Preloader.jsx',
+    ],
+    rules: {
+      'react-hooks/immutability': 'off',
+    },
+  },
+  {
+    files: ['src/context/**/*.{js,jsx}', 'src/components/canvas/rooms/**/*.{js,jsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
     },
   },
 ])

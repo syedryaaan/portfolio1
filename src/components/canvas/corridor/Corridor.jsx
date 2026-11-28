@@ -156,15 +156,19 @@ const SketchDecorations = ({ corridorWidth, corridorHeight, length, zOffset }) =
  */
 const SketchMarks = ({ corridorWidth, zOffset, length }) => {
     const marks = useMemo(() => {
+        const seeded = (seed) => {
+            const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+            return x - Math.floor(x);
+        };
         const m = [];
         for (let i = 0; i < 15; i++) {
             m.push({
-                x: Math.random() > 0.5 ? -corridorWidth / 2 + 0.02 : corridorWidth / 2 - 0.02,
-                y: (Math.random() - 0.5) * 2,
-                z: zOffset + length / 2 - Math.random() * (length - 10),
-                rotation: (Math.random() - 0.5) * 0.5,
-                width: 0.05 + Math.random() * 0.1,
-                opacity: 0.1 + Math.random() * 0.15
+                x: seeded(i * 6 + 1) > 0.5 ? -corridorWidth / 2 + 0.02 : corridorWidth / 2 - 0.02,
+                y: (seeded(i * 6 + 2) - 0.5) * 2,
+                z: zOffset + length / 2 - seeded(i * 6 + 3) * (length - 10),
+                rotation: (seeded(i * 6 + 4) - 0.5) * 0.5,
+                width: 0.05 + seeded(i * 6 + 5) * 0.1,
+                opacity: 0.1 + seeded(i * 6 + 6) * 0.15
             });
         }
         return m;
